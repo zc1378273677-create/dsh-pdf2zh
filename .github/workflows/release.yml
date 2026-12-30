@@ -2,6 +2,7 @@ name: GitHub Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*.*.*']
   workflow_dispatch:
 
@@ -9,8 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -25,18 +25,32 @@ jobs:
         with:
           python-version: '3.12'
       - name: Check release metadata
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           version=$(node -p "require('./package.json').version")
           test "$GITHUB_REF_NAME" = "v$version"
           for file in README.md README.en.md "releases/$GITHUB_REF_NAME.md"; do
             grep -qF "/releases/download/v$version/dsh-pdf2zh-$version.tgz" "$file"
           done
-      - name: Rebuild, test and verify the packaged adapter
+      - name: Build and check the prebuilt archive
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm run package -- --test-engine
-          git diff --exit-code -- client.js
+          npm run package
+      - name: Check committed client bundle
+        run: git diff --exit-code -- client.js
+      - name: Test the Python adapter from the archive
+        run: |
+          tar -xzf dist/*.tgz -C "$RUNNER_TEMP"
+          log="$RUNNER_TEMP/adapter.log"
+          if ! bash scripts/test-engine.sh "$RUNNER_TEMP/package" >"$log" 2>&1; then
+            tail -n 80 "$log"
+            grep -E '^(FAILED |ERROR |ERROR: |E +[[:alpha:]]|[[:alnum:]_.]+(Error|Exception):)' "$log" \
+              | tail -8 | cut -c1-220 | sed 's/^/::error title=Adapter test::/' || true
+            exit 1
+          fi
+          tail -n 1 "$log"
       - name: Publish release assets
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
