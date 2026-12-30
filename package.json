@@ -1,0 +1,31 @@
+{
+  "name": "dsh-pdf2zh",
+  "version": "0.3.1",
+  "description": "Local PDF translation workbench, library and task queue for DSH",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml", "platforms": ["linux"] },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-gateway",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "peerDependencies": { "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.4 || ^0.4.0-rc.1" },
+  "peerDependenciesMeta": { "@deepseek-ai/dsh-typert-protocol": { "optional": true } },
+  "devDependencies": { "typescript": "5.9.3" },
+  "scripts": { "build": "node build.mjs", "test": "node --test *.test.js" }
+}

@@ -1,0 +1,75 @@
+# DSH 原生 PDF 翻译工作台（Linux）
+
+`dsh-pdf2zh` 0.3.1 将「PDF 翻译」注册为 DSH 左侧独立入口，在主区域显示上传、文库和任务。直接使用 DSH 已配置的文本模型，不读取或复制 OAuth 凭证，不需要另填 API Key。翻译并非离线操作，文档片段会发送给模型服务，并可能消耗账号额度。
+
+## 源码安装
+
+本仓库包含 DSH 插件和 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) v2.10.2 的 DSH 适配补丁。插件通过相对路径查找引擎，**不能只克隆插件就直接翻译**。下文的「引擎根目录」指包含 `pdf2zh_next/` 和 `.venv/` 的目录。
+
+首次安装请在一个新目录下执行，输入本插件的 Git 克隆地址（也可输入本地插件仓库的绝对路径）：
+
+```bash
+read -rp 'dsh-pdf2zh 克隆地址: ' PLUGIN_URL
+git clone --branch v2.10.2 --depth 1 https://github.com/PDFMathTranslate-next/PDFMathTranslate-next.git pdf2zh-engine
+cd pdf2zh-engine
+git clone "$PLUGIN_URL" integrations/dsh
+git apply integrations/dsh/engine/pdf2zh-next-v2.10.2.patch
+```
+
+如果已在使用含 DSH 适配的引擎和 `integrations/dsh`，不要重复应用补丁。
+
+1. 在 DSH 中确认要使用的提供商和模型可用。新版面板已用 DSH `0.4.0-rc.1` 的运行时验证，保留 `0.3.0-rc.4` 兼容声明。需要支持 `node:sqlite` 的 DSH 宿主。
+2. 在引擎根目录用 Python 3.10–3.13 准备 `.venv`。已有本地开发安装可跳过：
+
+   ```sh
+   python3.12 -m venv .venv
+   .venv/bin/python -m pip install -e .
+   ```
+
+3. 执行 `realpath integrations/dsh`，在 DSH 桌面端「插件 → 添加插件」中粘贴输出的绝对路径并启用。请以目录链接方式安装并保留仓库目录，插件从此处定位 Python 和旧版历史文件。**已链接的用户只需保存工作、完全退出并重新打开 DSH**，无需重装或构建。
+4. 左侧进入「PDF 翻译」。如果取消过固定，可在「更多」中重新固定。不需要先打开聊天会话。
+
+## 日常使用
+
+- **开始翻译**：拖放、选择多个 PDF（每份不超过 100 MB），或从文库选择。直链仅接受客户端可直接读取的 HTTPS PDF；不携带凭据、不跟随跳转，跨域访问受限时请先下载。选好语言、模型、页码和输出，点击「开始翻译」。建议先试译第 1 页。自定义页码示例：`1-3,5`。
+- **服务**：浏览、上传、导入及导出不启动 Python。点击翻译自动启动，也可以在右上角手动启动、停止或重启。首次启动可能下载字体和版面模型。默认空闲 15 分钟后停止，可改为 5/30/60 分钟或永不停止；有任务时不自动停机。只管理本插件创建的翻译进程。
+- **模型**：点开「翻译模型」时刷新 DSH 文本模型列表，按提供商分组，可搜索提供商、显示名及模型 ID。`openai-codex` 下的「自动选择」取该提供商目录首项，不跟随当前聊天，也不会自动切换提供商。若未启用 Codex，直接选择其他提供商的模型即可。文库会记录实际提供商、模型、参数、耗时和引擎返回的 token 用量。不同提供商的同名模型不会混用翻译缓存。
+- **并发与限速**：「高级设置」里可选单篇并发数（1–32，初始为 1）和每秒请求上限 QPS（1–32，初始跟随并发），同时适用于正文和术语提取。点击「设为默认」保存到本机文库，重启后仍生效；「恢复默认」也使用此值。已排队的任务和后续重试保留原参数。提高并发可能更快触发提供商限流。
+- **翻译任务**：串行处理，显示阶段和进度。可切回聊天，完成后有应用内提示。可取消或重试。请保持 DSH 运行；退出或停用插件将中断未完成任务，下次不会自动重新提交。
+- **我的文库**：搜索、筛选、切换卡片/列表。按内容哈希复用同一份 PDF，重复翻译前提示并保留旧版本。点击文档可查看版本、导出原文/单语 PDF/双语 PDF/术语表、打开目录、重命名或移入回收站。未提取出术语时不会生成 CSV。回收站可恢复或永久删除该文档及其所有版本。
+- **导入历史译文**：在「我的文库」中主动点击并确认。仅从引擎根目录下的 `pdf2zh_files/<会话 ID>/` 复制能与原文匹配的译文和术语表，不移动、不删除、不调用模型。同一篇文章的不同会话保留为多个版本；重复导入跳过已导入的会话结果。
+- **导出**：直接写入系统下载目录的 `PDFMathTranslate/`（如 `~/下载/PDFMathTranslate/`），显示完整路径，可打开所在目录。同名文件加 `_2` 等后缀，不会覆盖。无需允许内置浏览器下载。
+
+### 本地数据
+
+文库位于 `~/.local/share/dsh-pdf2zh/`，仅当前 Linux 用户可访问。`library.db` 保存元数据和设置，`documents/<SHA-256>/` 保存原文、缩略图和 `translations/<任务 ID>/` 下的结果。缩略图使用可选的 `pdftoppm`（Poppler），不可用时显示文件图标。备份时请先退出 DSH，再复制整个文库目录。删除文库记录不会清理旧版文件、下载副本或翻译引擎的独立缓存。
+
+### 连接与旧版 WebUI
+
+插件通过 DSH Remote API 处理本地所有者的面板请求。翻译服务与宿主使用进程管道，翻译文本通过同一用户的 Unix 套接字转到 `ctx.llm.stream()`，不调用智能体或工具。原生面板不监听 TCP 端口。同一用户请只启用一个插件实例；同一 Linux 用户的进程也能访问套接字。可用下列命令检查默认 Codex 目录或指定提供商的模型目录（不验证剩余额度）：
+
+```sh
+curl --fail --unix-socket "$HOME/.cache/pdf2zh-dsh/chat.sock" http://localhost/v1/models
+curl --fail --unix-socket "$HOME/.cache/pdf2zh-dsh/chat.sock" http://localhost/v1/providers/senx/models
+```
+
+若无套接字，检查插件是否已启用，`~/.cache/pdf2zh-dsh` 归当前用户所有且权限为 `0700`。若无模型，检查对应提供商在 DSH 中的登录和模型路由。
+
+右上角「服务设置 → 用默认浏览器打开旧版 WebUI」会检查并按需启动本机 Gradio，随后通过 `xdg-open` 用系统默认浏览器打开 `http://127.0.0.1:7860/`。复用现有 DSH WebUI，不关闭外部启动的实例。旧版可在浏览器中直接下载。也可以在引擎根目录运行以下命令，`--dsh-provider` 默认为 `openai-codex`，可替换为已配置的提供商 ID：
+
+```sh
+.venv/bin/pdf2zh_next --gui --dsh --ui-lang zh --qps 1 --term-qps 1
+.venv/bin/pdf2zh_next paper.pdf --dsh --dsh-provider openai-codex --dsh-model auto --pages 1 --lang-in en --lang-out zh-CN --qps 1 --term-qps 1
+```
+
+启用 DSH 的 WebUI 仅绑定本机，不支持 `--share`，请勿转发到公网。
+
+## 开发
+
+`client.js` 已随插件提供。修改 `panel.jsx` 或 `panel.css` 后在此目录安装开发依赖并执行 `npm run build`，将生成的 `client.js` 一并保存。测试使用临时文库和模拟模型，无需调用实际模型：
+
+```sh
+# 引擎根目录，Node.js 24；Python 测试需额外安装 pytest
+node --test integrations/dsh/*.test.js
+.venv/bin/python -m pytest tests/test_dsh*.py
+```

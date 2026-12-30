@@ -1,0 +1,781 @@
+// Generated from panel.jsx and panel.css with npm run build.
+window.__ModuleLoader__.load({ id: 'dsh-pdf2zh', factory(require) {
+const css = ".pz {\n  --bg:var(--dsw-alias-bg-base,#fff);\n  --card:var(--dsw-alias-bg-layer-1,#fff);\n  --ink:var(--dsw-alias-label-primary,#22242b);\n  --muted:var(--dsw-alias-label-secondary,#626772);\n  --line:var(--dsw-alias-border-l2,#e3e5ea);\n  --hover:var(--dsw-alias-interactive-bg-hover,#f4f5f8);\n  --blue:#4366d8;\n  --accent:color-mix(in srgb,var(--blue) 78%,var(--ink));\n  --soft:color-mix(in srgb,var(--blue) 9%,var(--bg));\n  --light:color-mix(in srgb,var(--ink) 3.5%,var(--bg));\n  --red:color-mix(in srgb,#ec5555 77%,var(--ink));\n  display:block;flex:1 1 auto;height:100%;min-height:0;width:100%;min-width:0;\n  overflow:auto;overscroll-behavior:contain;container:pz / inline-size;\n  background:var(--bg);color:var(--ink);font:inherit;font-size:14px;line-height:1.55;\n  -webkit-user-select:text;user-select:text;cursor:auto;\n}\n@media (prefers-color-scheme:dark) {\n  .pz {--bg:var(--dsw-alias-bg-base,#1c1d20);--card:var(--dsw-alias-bg-layer-1,#232428);\n    --ink:var(--dsw-alias-label-primary,#f1f2f5);--muted:var(--dsw-alias-label-secondary,#a6aab3);\n    --line:var(--dsw-alias-border-l2,#36373c);--hover:var(--dsw-alias-interactive-bg-hover,#33353b)}\n}\n.pz *, .pz *::before, .pz *::after {box-sizing:border-box}\n.pz svg {flex:none;display:inline-block;vertical-align:middle}\n.pz :is(h2,h3,p) {margin:0;color:inherit}\n.pz h2 {font-size:23px;line-height:1.35;font-weight:650;letter-spacing:-.5px}\n.pz h3 {display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}\n.pz strong, .pz b {font-weight:600}\n.pz small {display:block;font-size:12px;color:var(--muted);line-height:1.6}\n.pz :is(button,select,input) {font:inherit;color:inherit;line-height:1.4;margin:0;min-width:0}\n.pz button {border:0;background:none;cursor:pointer;padding:0;transition:background .16s,border-color .16s,color .16s;user-select:none}\n.pz button:disabled {cursor:not-allowed;opacity:.48}\n.pz :is(button,summary,select,input):focus-visible {outline:2px solid var(--blue);outline-offset:2px}\n.pz :is(select,input:not([type=checkbox])) {background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px;height:36px;font-size:13px;max-width:100%}\n.pz input[hidden] {display:none}\n.pz select {cursor:pointer;appearance:auto}\n.pz .pz-path {overflow-wrap:anywhere;user-select:all}\n.pz input[type=checkbox] {appearance:auto;width:15px;height:15px;accent-color:var(--blue);cursor:pointer}\n.pz .pz-row, .pz .pz-inline {display:flex;align-items:center;gap:10px}\n.pz .pz-row {justify-content:space-between;min-width:0}\n.pz .pz-wrap {flex-wrap:wrap}\n.pz .pz-grow {min-width:0;flex:1}\n.pz .pz-elide, .pz .pz-card strong {display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%}\n.pz .pz-btn, .pz .pz-cta {display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;white-space:nowrap;font-size:13px;font-weight:500;background:var(--card);border:1px solid var(--line);border-radius:9px;flex:none}\n.pz .pz-btn.ghost {border-color:transparent;background:none;color:var(--muted);padding:0 6px}\n.pz .pz-btn:has(>svg:only-child)[aria-label] {padding:0;width:34px}\n.pz .pz-btn:not(:disabled):hover {background:var(--hover);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 12%,var(--line))}\n.pz .pz-btn.ghost:hover {border-color:transparent}\n.pz .pz-content {width:100%;max-width:1160px;margin:auto;padding:clamp(22px,4cqw,50px) clamp(20px,5cqw,60px) 60px}\n.pz header .pz-inline:first-child {gap:14px}\n.pz .pz-logo {display:grid;place-items:center;width:48px;height:48px;border-radius:14px;color:var(--accent);background:var(--soft)}\n.pz header small {letter-spacing:.25px}\n.pz .pz-badge {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}\n.pz .pz-badge i {width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.68}\n.pz .pz-badge:is(.ready,.done) {color:color-mix(in srgb,#1cad79 80%,var(--ink))}\n.pz .pz-badge:is(.ready,.done,.running) i {opacity:1}\n.pz .pz-badge.running {color:var(--accent)}\n.pz .pz-badge:is(.starting,.queued) {color:color-mix(in srgb,#e09727 83%,var(--ink))}\n.pz .pz-badge.failed, .pz .pz-warn, .pz .danger {color:var(--red)}\n.pz nav {display:flex;align-items:center;gap:30px;margin:26px 0;border-bottom:1px solid var(--line)}\n.pz nav button {display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;color:var(--muted);height:44px;border-bottom:2px solid transparent;margin-bottom:-1px}\n.pz nav button:hover {color:var(--ink)}\n.pz nav button[aria-current] {color:var(--accent);border-color:var(--accent);font-weight:600}\n.pz nav span {font-size:12px;border-radius:7px;padding:0 6px;color:var(--accent);background:var(--soft)}\n.pz .pz-columns {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(354px,1fr);gap:20px}\n.pz :is(.pz-source,.pz-settings,.pz-task,.pz-empty,.pz-card) {border:1px solid var(--line);border-radius:16px;background:var(--card);padding:20px 22px}\n.pz .pz-source, .pz .pz-settings {display:flex;flex-direction:column;gap:16px;min-width:0}\n.pz .pz-source {gap:14px}\n.pz .pz-source>small {text-align:center}\n.pz .pz-drop {border:1.5px dashed color-mix(in srgb,var(--blue) 33%,var(--line));border-radius:13px;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:265px;background:color-mix(in srgb,var(--blue) 3%,var(--card));color:var(--muted);font-size:13px;padding:18px}\n.pz .pz-drop.over {border-color:var(--blue);background:var(--soft)}\n.pz .pz-drop.over>* {pointer-events:none}\n.pz .pz-drop.compact {flex:none;min-height:82px}\n.pz .pz-drop strong {font-size:17px;color:var(--ink)}\n.pz .pz-drop .pz-inline {justify-content:center;flex-wrap:wrap;margin-top:14px}\n.pz .pz-drop.compact .pz-inline {margin-top:0}\n.pz .pz-drop .pz-btn {background:var(--card);height:36px;color:var(--ink);padding:0 15px}\n.pz .pz-drop .pz-btn:first-child {color:var(--accent);border-color:color-mix(in srgb,var(--blue) 25%,var(--line))}\n.pz .pz-art {color:var(--accent);margin-bottom:3px}\n.pz .pz-selected {display:flex;flex-direction:column;gap:4px;flex:1;overflow:auto;max-height:270px}\n.pz .pz-selected .pz-row {padding:9px 4px}\n.pz .pz-selected .pz-row+.pz-row {border-top:1px solid var(--line)}\n.pz .pz-pdf {color:#dc5c50;background:color-mix(in srgb,#de5246 10%,var(--card));font-size:11px;font-weight:700;padding:10px 6px;border-radius:7px}\n.pz .pz-langs {display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);align-items:center;gap:8px}\n.pz .pz-langs select {height:40px;font-size:14px;font-weight:500}\n.pz .pz-settings>.pz-row {font-size:13px}\n.pz .pz-settings>.pz-row>span {color:var(--muted);flex:none}\n.pz .pz-model, .pz .pz-segments {width:72%;max-width:275px}\n.pz .pz-model {position:relative;min-width:0}\n.pz .pz-model-trigger {display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:9px;width:100%;height:36px;padding:0 10px;text-align:left}\n.pz .pz-model-trigger:hover, .pz .pz-model-trigger[aria-expanded=true] {border-color:var(--accent)}\n.pz .pz-model-trigger .pz-elide span {color:var(--muted);font-size:12px}\n.pz .pz-model-pop {position:absolute;z-index:10;right:0;top:calc(100% + 5px);width:max(100%,min(310px,81cqw));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 5px 26px #0002}\n.pz .pz-model-search {display:flex;align-items:center;gap:8px;padding:2px 9px 5px;color:var(--muted);border-bottom:1px solid var(--line)}\n.pz .pz-model-search input[type=text] {padding:0;flex:1;outline:0;border:none;background:transparent;color:var(--ink)}\n.pz .pz-model-list {max-height:min(330px,42vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}\n.pz .pz-model-list .pz-group {padding:9px 9px 3px;color:var(--muted);overflow-wrap:anywhere;text-align:left}\n.pz .pz-model-list button {padding:9px;display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:8px;border-radius:8px}\n.pz .pz-model-list button[aria-selected=true] {color:var(--accent)}\n.pz .pz-model-list button:hover, .pz .pz-model-list:not(:hover) .pz-cursor {background:var(--hover)}\n.pz .pz-rates {display:grid;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}\n.pz .pz-rate-fields {display:grid;grid-template-columns:2fr 3fr;gap:14px}\n.pz .pz-rate-fields label {min-width:0;font-size:13px}\n.pz .pz-rate-fields select {display:block;width:100%;margin-top:6px}\n.pz .pz-rates .pz-btn {font-size:12px;height:30px;padding:0 10px}\n.pz .pz-segments {display:flex;background:var(--light);border-radius:9px;padding:3px;gap:2px}\n.pz .pz-segments button {border:1px solid transparent;flex:1;color:var(--muted);height:29px;border-radius:7px;white-space:nowrap}\n.pz .pz-segments button:hover {color:var(--ink)}\n.pz .pz-segments button[aria-pressed=true] {border-color:var(--line);background:var(--card);box-shadow:0 1px 3px #00000009;color:var(--ink);font-weight:500}\n.pz .pz-check {display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px}\n.pz .pz-settings .pz-inline {gap:14px}\n.pz .pz-options {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0 0}\n.pz details {border-top:1px solid var(--line);padding-top:13px}\n.pz summary {cursor:pointer;color:var(--muted);font-size:13px}\n.pz summary::marker {font-size:11px}\n.pz .pz-cta {margin-top:auto;width:100%;background:var(--blue);border:0;color:white;font-size:14px;letter-spacing:.3px;height:42px;border-radius:10px;font-weight:600}\n.pz .pz-cta:not(:disabled):hover {background:#3555bc}\n.pz .pz-cta:disabled {background:color-mix(in srgb,var(--blue) 58%,var(--card));opacity:1}\n.pz .pz-recent {margin-top:28px}\n.pz .pz-recent>.pz-row {margin-bottom:12px}\n.pz .pz-empty {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--muted);font-size:13px;gap:16px;min-height:112px;background:transparent}\n.pz .pz-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}\n.pz .pz-cards.list {grid-template-columns:minmax(0,1fr);gap:8px}\n.pz .pz-card {display:flex;align-items:center;gap:14px;text-align:left;padding:14px;font-size:14px;border-radius:13px}\n.pz .pz-card:hover {background:var(--hover);border-color:color-mix(in srgb,var(--blue) 35%,var(--line))}\n.pz .pz-cover {display:grid;place-items:center;width:60px;height:82px;flex:none;overflow:hidden;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--light)}\n.pz .pz-cover img {object-fit:contain;width:100%;height:100%}\n.pz .pz-card small {margin:4px 0}\n.pz .list .pz-cover {height:54px;width:40px}\n.pz .list .pz-card .pz-grow {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 130px 90px;gap:12px}\n.pz .pz-library>.pz-row {margin-bottom:18px}\n.pz .pz-search {display:flex;align-items:center;gap:8px;padding-left:12px;flex:1;min-width:172px;height:36px;border:1px solid var(--line);border-radius:9px;color:var(--muted)}\n.pz .pz-search input[type=search] {border:0;width:100%;padding-left:0;color:var(--ink);background:transparent}\n.pz .pz-tasks {display:flex;flex-direction:column;gap:14px}\n.pz .pz-tasks .pz-task+h3 {margin-top:12px}\n.pz .pz-task {display:flex;flex-direction:column;gap:13px;font-size:14px}\n.pz .pz-task small {overflow-wrap:anywhere;margin-top:4px}\n.pz .pz-task .pz-inline {gap:8px}\n.pz .pz-title-link {text-align:left;font-weight:600}\n.pz .pz-title-link:hover {color:var(--accent)}\n.pz progress {width:100%;height:7px;accent-color:var(--blue);border-radius:8px;overflow:hidden;border:none;background:var(--light)}\n.pz progress::-webkit-progress-bar {background:var(--light)}\n.pz progress::-webkit-progress-value {background:var(--blue);border-radius:10px}\n.pz .pz-modal {position:fixed;inset:0;margin:auto;max-width:min(94vw,560px);width:100%;max-height:86vh;overflow:auto;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 8px 55px #0002;overscroll-behavior:contain}\n.pz .pz-modal[open] {display:flex;flex-direction:column;gap:18px}\n.pz .pz-modal>* {flex-shrink:0}\n.pz .pz-modal>.pz-row:first-child {font-size:17px}\n.pz .pz-modal p {font-size:14px;line-height:1.8;color:var(--muted)}\n.pz .pz-modal .pz-task {padding:14px;border-radius:11px}\n.pz .pz-msg {background:var(--light);padding:10px 12px;font-size:13px;overflow-wrap:anywhere;border-radius:10px;margin:0 0 16px}\n.pz .pz-modal .pz-msg {margin:0}\n.pz .pz-notice {width:fit-content;max-width:90%;position:sticky;bottom:22px;margin:0 auto;padding:11px 16px;color:var(--bg);background:var(--ink);border-radius:12px;box-shadow:0 4px 20px #0002;pointer-events:none;font-size:13px;overflow-wrap:anywhere}\n.pz .pz-notice.error {background:#b9423c;color:#fff}\n.pz:has(dialog[open])>.pz-notice {display:none}\n@container pz (max-width:875px) {\n  .pz .pz-content {padding:24px}\n  .pz .pz-columns {gap:14px;grid-template-columns:minmax(0,1fr) minmax(328px,1fr)}\n  .pz :is(.pz-source,.pz-settings) {padding:16px}\n  .pz .pz-card {gap:10px;padding:10px}\n  .pz .pz-cover {width:42px;height:60px}\n  .pz .pz-card {font-size:13px}\n}\n@container pz (max-width:720px) {\n  .pz .pz-columns {grid-template-columns:minmax(0,1fr)}\n  .pz .pz-cards {grid-template-columns:repeat(2,minmax(0,1fr))}\n  .pz .pz-drop {min-height:200px}\n  .pz .pz-art {width:94px;height:67px}\n  .pz .pz-model,.pz .pz-segments {max-width:none}\n  .pz .list .pz-card .pz-grow {display:block}\n  .pz .pz-task {padding:15px}\n}\n@container pz (max-width:490px) {\n  .pz .pz-content {padding:16px 12px 48px}\n  .pz nav {margin:14px 0;gap:18px}\n  .pz .pz-cards {grid-template-columns:minmax(0,1fr)}\n  .pz header>.pz-inline {gap:7px}\n  .pz header .pz-inline:first-child {gap:9px}\n  .pz .pz-logo {width:37px;height:37px;border-radius:10px}\n  .pz header small {display:none}\n  .pz h2 {font-size:18px}\n  .pz .pz-task .pz-row {gap:6px}\n  .pz .pz-settings .pz-inline {gap:9px}\n  .pz .pz-btn {padding:0 7px}\n}\n";
+// Runs in DSH's client module factory. Only use modules supplied by the shell.
+const React = require('react');
+const { useEffect, useState, useRef, useSyncExternalStore } = React;
+const { Toast } = require('@deepseek-ai/dsh-client-ui-primitives/client');
+const name = 'dsh-pdf2zh';
+const namespace = 'pdf2zh';
+const textCodec = {
+    mode: 'strict', typeSymbol: `${name}#pdf2zh/dispatch:request`,
+    create: () => ({ '~standard': { version: 1, vendor: name, validate: value => typeof value === 'string' ? { value } : { issues: [{ message: 'Expected text' }] } } }),
+};
+const contribution = {
+    package: name,
+    descriptors: ['ensure', 'dispatch'].map(method => ({
+        id: `${name}#${namespace}/${method}`, service: namespace, namespace, method,
+        invocation: { kind: 'direct' }, result: { mode: 'src-json' },
+        parameters: method === 'ensure' ? [] : [{ name: 'request', wire: 'request', source: 'json', codec: textCodec }],
+    })),
+};
+const defaults = { from: 'en', to: 'zh-CN', provider: 'openai-codex', model: 'auto', pages: '', mono: true, dual: true, glossary: true, tables: true, alternating: false, ocr: false, ignoreCache: false };
+const languages = { en: 'English', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', ja: '日本語', ko: '한국어', fr: 'Français', de: 'Deutsch', es: 'Español', ru: 'Русский', it: 'Italiano', pt: 'Português', ar: 'العربية' };
+const active = j => j.status === 'running' || j.status === 'queued';
+const size = bytes => bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+const date = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const paths = {
+    logo: 'M12 6c-2-2-5-2-10-2v15c5 0 8 0 10 2 2-2 5-2 10-2V4c-5 0-8 0-10 2v15M5 10h4m-2-2v1m-1 4c1-1 2-2 2-3m-2 1 3 3m6 1 2-6 2 6m-3-2h2',
+    power: 'M12 2v10m-6-7a9 9 0 1 0 12 0', settings: 'M3 6h10m4 0h4M3 18h4m4 0h10M3 12h4m4 0h10M17 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+    swap: 'M3 8h17l-4-4M21 16H4l4 4', up: 'M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+    down: 'M12 3v12m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+    doc: 'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5', arrow: 'M5 12h14m-6-6 6 6-6 6',
+    x: 'M6 6l12 12M6 18 18 6', plus: 'M5 12h14M12 5v14', play: 'M6 4v16l13-8z',
+    folder: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',
+    search: 'M17 17l4 4M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z', close: 'm7 10 5 5 5-5',
+    external: 'M7 17 19 5M9 5h10v10', clock: 'M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z',
+    list: 'M8 5h13M8 12h13M8 19h13M3 5h1m-1 7h1m-1 7h1', grid: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+    check: 'm4 12 5 5L20 6', link: 'm9 15 6-6M11 6l2-2a5 5 0 0 1 7 7l-2 2M6 11l-2 2a5 5 0 0 0 7 7l2-2',
+    refresh: 'M4 5v6h6m10 8v-6h-6M4 11a8 8 0 0 1 15-3M20 13a8 8 0 0 1-15 3',
+    trash: 'M4 6h16M9 6V3h6v3M6 7l1 14h10l1-14m-8 3v7m4-7v7',
+};
+function Icon({ icon = 'logo', size = 16 }) {
+    return React.createElement("svg", { "aria-hidden": "true", width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round" },
+        React.createElement("path", { d: paths[icon] }));
+}
+function Art() {
+    return React.createElement("svg", { "aria-hidden": "true", width: "130", height: "103", viewBox: "0 0 130 103", fill: "none", className: "pz-art" },
+        React.createElement("path", { d: "M3 84H127M10 76H18M111 77H120", stroke: "currentColor", opacity: ".35" }),
+        React.createElement("g", { transform: "rotate(-12 55 55)" },
+            React.createElement("rect", { x: "29", y: "13", width: "56", height: "70", rx: "6", fill: "var(--soft)", stroke: "currentColor" }),
+            React.createElement("path", { d: "M38 25h27m-27 6h30M38 37h20M38 43h30M38 49h26", stroke: "currentColor", opacity: ".55", strokeWidth: "2" })),
+        React.createElement("g", { transform: "rotate(8 76 56)" },
+            React.createElement("path", { d: "M55 12h34l14 14v53a6 6 0 0 1-6 6H55a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6Z", fill: "var(--card)", stroke: "currentColor", strokeWidth: "1.4" }),
+            React.createElement("path", { d: "M88 12v10a5 5 0 0 0 5 5h10M60 56h31M60 63h25M60 70h29", stroke: "currentColor", opacity: ".65", strokeWidth: "1.8" }),
+            React.createElement("rect", { x: "42", y: "30", width: "44", height: "19", rx: "4", fill: "#db6357" }),
+            React.createElement("text", { x: "64", y: "44", fill: "white", textAnchor: "middle", fontFamily: "sans-serif", fontWeight: "700", fontSize: "12" }, "PDF")),
+        React.createElement("path", { d: "M14 26h10m-5-5v10M112 49h8m-4-4v8M102 6h6m-3-3v6", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round" }));
+}
+// Keep a lightweight snapshot across panel switches. Poll only when work is
+// active, not on every DSH page, and never send an upload to the model.
+function createStore(ctx, t) {
+    const listeners = new Set();
+    let state = { docs: [], jobs: [], selected: [], models: [], tab: 'home', status: 'stopped', idle: 15, defaultRates: { concurrency: 1, qps: 0 }, options: defaults, range: 'all' };
+    const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+    const snapshot = () => state;
+    const set = patch => { state = { ...state, ...patch }; for (const fn of listeners)
+        fn(); };
+    const remote = ctx.remote.$mount(contribution).then(() => ctx.get('remote.pdf2zh')).catch(() => null);
+    let timer, noticeTimer, disposed = false, serial = Promise.resolve();
+    ctx.effect(() => () => { disposed = true; clearTimeout(timer); clearTimeout(noticeTimer); });
+    function notify(message, isError = false) {
+        clearTimeout(noticeTimer);
+        set({ notice: { message, isError } });
+        noticeTimer = setTimeout(() => set({ notice: null }), isError ? 7000 : 4200);
+    }
+    async function call(action, args = {}) {
+        if (!ctx.remote.$host.isLoopback)
+            throw Error('denied');
+        const api = await remote;
+        const result = await api?.dispatch(JSON.stringify({ ...args, action }));
+        if (!result?.ok)
+            throw Error('connection');
+        if (result.value.error)
+            throw Error(result.value.error);
+        return result.value.data;
+    }
+    function sync() {
+        serial = serial.then(async () => {
+            if (disposed)
+                return;
+            clearTimeout(timer);
+            try {
+                const next = await call('status', { revision: state.revision });
+                if (disposed)
+                    return;
+                const previous = state.jobs.filter(active);
+                const completed = next.jobs?.find(j => previous.some(p => p.id === j.id) && ['done', 'failed'].includes(j.status));
+                set({ ...next, disconnected: false });
+                if (completed) {
+                    const label = state.docs.find(d => d.id === completed.doc)?.name || 'PDF';
+                    const failed = completed.status === 'failed';
+                    notify(`${label} · ${failed ? t('翻译失败', 'Failed') : t('翻译完成', 'Translated')}`, failed);
+                }
+            }
+            catch {
+                set({ disconnected: true, revision: null });
+            }
+            if (!disposed && (state.jobs.some(active) || ['starting', 'running', 'ready'].includes(state.status))) {
+                timer = setTimeout(sync, state.disconnected || state.status === 'ready' ? 5000 : 950);
+            }
+        });
+        return serial;
+    }
+    async function run(action, args) {
+        const data = await call(action, args);
+        await sync();
+        return data;
+    }
+    async function upload(files) {
+        if (state.uploading)
+            return;
+        let duplicate = 0, failed = 0;
+        for (const file of files) {
+            try {
+                if (disposed)
+                    return;
+                set({ uploading: { name: file.name, percent: 0 } });
+                const id = await call('begin', { name: file.name, size: file.size });
+                for (let offset = 0; offset < file.size;) {
+                    if (disposed)
+                        return;
+                    const part = new Uint8Array(await file.slice(offset, offset + 192 * 1024).arrayBuffer());
+                    let binary = '';
+                    for (let i = 0; i < part.length; i += 8192)
+                        binary += String.fromCharCode(...part.subarray(i, i + 8192));
+                    const result = await call('append', { id, offset, data: btoa(binary) });
+                    offset += part.length;
+                    set({ uploading: { name: file.name, percent: Math.round(offset / file.size * 100) } });
+                    if (result) {
+                        set({ selected: [...new Set([...state.selected, result.id])] });
+                        if (result.duplicate)
+                            duplicate++;
+                    }
+                }
+            }
+            catch {
+                failed++;
+            }
+        }
+        await sync();
+        set({ uploading: null });
+        if (failed)
+            notify(t(`${failed} 个文件导入失败，请选择 100 MB 以内的 PDF`, `${failed} failed. Select a PDF up to 100 MB.`), true);
+        else if (duplicate)
+            notify(t(`已复用 ${duplicate} 篇重复文档`, `Reused ${duplicate} existing documents`));
+    }
+    async function loadModels() {
+        if (state.loadingModels)
+            return;
+        set({ loadingModels: true });
+        try {
+            set({ models: await call('models') });
+        }
+        catch {
+            set({ models: [] });
+        }
+        finally {
+            set({ loadingModels: false });
+        }
+    }
+    async function legacy() {
+        if (state.opening)
+            return;
+        set({ opening: true });
+        try {
+            const result = await call('legacy');
+            if (result === 'busy')
+                throw Error('port');
+            if (result !== 'ready')
+                throw Error(result);
+        }
+        finally {
+            set({ opening: false });
+        }
+    }
+    return { subscribe, snapshot, set, notify, call, run, upload, sync, legacy, loadModels };
+}
+// Links are fetched in the client under the shell's origin policy. Do not
+// expose a host-side URL fetcher, forward cookies or buffer an unbounded body.
+async function fetchPdf(value) {
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'https:' || url.username || url.password)
+            throw Error();
+        const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(60000) });
+        const limit = 100 * 1024 * 1024;
+        if (!response.ok || !response.body || Number(response.headers.get('Content-Length')) > limit)
+            throw Error();
+        const chunks = [];
+        const reader = response.body.getReader();
+        let bytes = 0;
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done)
+                break;
+            bytes += value.length;
+            if (bytes > limit) {
+                await reader.cancel();
+                throw Error();
+            }
+            chunks.push(value);
+        }
+        const stem = decodeURIComponent(url.pathname.split('/').pop() || 'Document').replace(/\.pdf$/i, '');
+        return new File(chunks, stem + '.pdf', { type: 'application/pdf' });
+    }
+    catch {
+        throw Error('link');
+    }
+}
+function apply(ctx) {
+    ctx.effect(() => ctx.locale.register(namespace, { zh: { label: 'PDF 翻译' }, en: { label: 'Translate PDF' } }));
+    const label = ctx.locale.bind(namespace);
+    const t = (zh, en) => label('label') === 'PDF 翻译' ? zh : en;
+    const store = createStore(ctx, t);
+    const { set, run, notify } = store;
+    const useStore = () => useSyncExternalStore(store.subscribe, store.snapshot);
+    const errors = () => ({
+        link: t('无法读取该直链，请先下载 PDF 再上传', 'Could not access this link. Download and select the PDF instead.'),
+        connection: t('无法连接插件，请重新启用 dsh-pdf2zh', 'Plugin unavailable. Re-enable dsh-pdf2zh.'),
+        provider: t('请检查 DSH 中的模型、提供商登录和额度', 'Check your DSH model, provider account and quota.'),
+        rates: t('并发数和每秒请求上限应在 1–32 之间', 'Concurrency and QPS must be between 1 and 32.'),
+        browser: t('无法启动默认浏览器，请打开 http://127.0.0.1:7860/', 'Open http://127.0.0.1:7860/ in your browser.'),
+        missing: t('未找到项目 .venv，请先安装 Python 依赖', 'Install the project .venv first.'),
+        denied: t('仅限本机 DSH 所有者使用', 'Local DSH owner only.'),
+        pages: t('请检查页码，例如 1-3,5，且不要超过文档页数', 'Check page numbers and ranges, e.g. 1-3,5.'),
+        languages: t('请选择不同的源语言和目标语言', 'Select two different languages.'),
+        format: t('至少选择一种 PDF 格式', 'Choose at least one PDF format.'),
+        busy: t('任务正在进行，请先完成或取消任务', 'Finish or cancel pending tasks first.'),
+        pdf: t('PDF 受密码保护或文件损坏', 'Encrypted or unreadable PDF.'),
+        interrupted: t('上次退出时中断，可手动重试', 'Interrupted on exit. Retry manually.'),
+        scan: t('检测到扫描件，请在高级设置开启扫描件兼容', 'Try scan compatibility in advanced settings.'),
+        translation: t('翻译未完成，请检查文档和模型后重试', 'Check the document and model, then retry.'),
+        startup: t('启动失败，请检查 .venv、网络与模型资源', 'Check .venv, network and model assets.'),
+        worker: t('翻译进程意外退出，请检查可用内存后重试', 'Worker exited. Check available memory.'),
+        missingDoc: t('未找到文档或对应文件', 'File or version not found.'),
+        port: t('7860 端口已被其他服务占用', 'Port 7860 is already in use.'),
+        warming: t('旧版服务正在准备资源，请稍后重试', 'Legacy service is warming up.'),
+        permissions: t('请检查本地文库或下载目录的权限', 'Check library and Downloads permissions.'),
+        operation: t('操作未完成，请检查文件和可用空间', 'Operation failed. Check files and available storage.'),
+    });
+    const problem = code => errors()[code] || errors().operation;
+    const perform = async (fn) => { try {
+        await fn();
+    }
+    catch (error) {
+        notify(problem(error.message), true);
+    } };
+    const tabs = () => ({ home: t('开始翻译', 'Translate'), library: t('我的文库', 'Library'), jobs: t('翻译任务', 'Tasks') });
+    const states = () => ({ stopped: t('未启动', 'Stopped'), starting: t('正在启动', 'Starting'), ready: t('服务就绪', 'Ready'), running: t('翻译中', 'Translating'), failed: t('失败', 'Failed'), done: t('已完成', 'Completed'), queued: t('等待中', 'Queued'), cancelled: t('已取消', 'Cancelled'), empty: t('未翻译', 'Untranslated') });
+    const outputs = () => ({ dual: t('双语 PDF', 'Bilingual PDF'), mono: t('单语 PDF', 'Translated PDF'), glossary: t('术语表', 'Glossary'), original: t('原文', 'Original') });
+    function Button({ icon, title, children, className = '', ...props }) {
+        return React.createElement("button", { type: "button", title: title, "aria-label": title, className: 'pz-btn ' + className, ...props },
+            icon && React.createElement(Icon, { icon: icon }),
+            children);
+    }
+    function Badge({ status }) { return React.createElement("span", { className: 'pz-badge ' + status },
+        React.createElement("i", null),
+        states()[status]); }
+    function Dialog({ title, close, children }) {
+        const ref = useRef(null);
+        useEffect(() => { const el = ref.current; el.showModal(); return () => el.close(); }, []);
+        return React.createElement("dialog", { ref: ref, className: "pz-modal", onCancel: e => { e.preventDefault(); close(); }, "aria-label": title },
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("strong", { className: "pz-elide" }, title),
+                React.createElement(Button, { className: "ghost", icon: "x", title: t('关闭', 'Close'), onClick: close })),
+            children,
+            React.createElement(Notice, null));
+    }
+    function Service({ state: s }) {
+        const [open, toggle] = useState(false);
+        const off = ['stopped', 'failed'].includes(s.status);
+        const busy = s.jobs.some(active);
+        const control = action => perform(async () => { await run(action); toggle(false); });
+        return React.createElement("div", { className: "pz-inline" },
+            React.createElement(Badge, { status: s.status }),
+            React.createElement(Button, { icon: "power", disabled: busy || s.disconnected, onClick: () => control(off ? 'start' : 'stop') }, off ? t('启动服务', 'Start') : t('停止', 'Stop')),
+            React.createElement(Button, { icon: "settings", className: "ghost", title: t('服务设置', 'Service settings'), onClick: () => toggle(true) }),
+            open && React.createElement(Dialog, { title: t('翻译服务', 'Translation service'), close: () => toggle(false) },
+                React.createElement("div", { className: "pz-row" },
+                    React.createElement(Badge, { status: s.status }),
+                    React.createElement(Button, { icon: "refresh", disabled: busy || s.disconnected, onClick: () => control('restart') }, t('重新启动', 'Restart'))),
+                React.createElement("label", { className: "pz-row" },
+                    t('空闲后自动停止', 'Stop when idle'),
+                    React.createElement("select", { value: s.idle, onChange: e => perform(() => run('idle', { minutes: Number(e.target.value) })) }, [5, 15, 30, 60, 0].map(v => React.createElement("option", { key: v, value: v }, v ? `${v} ${t('分钟', 'min')}` : t('从不', 'Never'))))),
+                React.createElement("p", null, t('查看文库、上传或导出不需要启动翻译服务。点击翻译后自动启动，首次使用可能需要下载模型。', 'The worker starts on demand. Browsing, uploading and exporting work offline. First launch may download assets.')),
+                React.createElement(Button, { icon: "external", disabled: s.opening, onClick: () => perform(async () => { await store.legacy(); toggle(false); }) }, s.opening ? t('正在启动…', 'Opening…') : t('用默认浏览器打开旧版 WebUI', 'Open legacy WebUI in default browser'))));
+    }
+    function FilePicker({ state: s }) {
+        const file = useRef(null);
+        const [drag, setDrag] = useState(false);
+        const docs = s.docs.filter(d => s.selected.includes(d.id) && !d.trash);
+        const [link, setLink] = useState(null);
+        const [fetching, fetchState] = useState(false);
+        const addLink = () => perform(async () => {
+            fetchState(true);
+            try {
+                const file = await fetchPdf(link);
+                setLink(null);
+                await store.upload([file]);
+            }
+            finally {
+                fetchState(false);
+            }
+        });
+        const pick = files => { if (files.length && !s.uploading)
+            perform(() => store.upload(Array.from(files))); };
+        return React.createElement("section", { className: "pz-source" },
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("h3", null,
+                    t('待翻译文件', 'Source files'),
+                    docs.length ? ` · ${docs.length}` : ''),
+                React.createElement(Button, { className: "ghost", icon: "folder", onClick: () => set({ tab: 'library', picking: true }) }, t('从文库选择', 'Choose from library'))),
+            React.createElement("input", { type: "file", hidden: true, accept: ".pdf,application/pdf", multiple: true, ref: file, onChange: e => { pick(e.target.files); e.target.value = ''; } }),
+            React.createElement("div", { className: 'pz-drop' + (drag ? ' over' : '') + (docs.length ? ' compact' : ''), onDragOver: e => { e.preventDefault(); setDrag(true); }, onDragLeave: () => setDrag(false), onDrop: e => { e.preventDefault(); e.stopPropagation(); setDrag(false); pick(e.dataTransfer.files); } },
+                !docs.length && React.createElement(Art, null),
+                s.uploading ? React.createElement(React.Fragment, null,
+                    React.createElement("b", { className: "pz-elide" }, s.uploading.name),
+                    React.createElement("progress", { max: "100", value: s.uploading.percent })) : React.createElement(React.Fragment, null,
+                    !docs.length && React.createElement(React.Fragment, null,
+                        React.createElement("strong", null, t('拖入 PDF 文件', 'Drop PDF files here')),
+                        React.createElement("span", null, t('支持批量导入，单个文件不超过 100 MB', 'Multiple PDFs · 100 MB per file'))),
+                    React.createElement("div", { className: "pz-inline" },
+                        React.createElement(Button, { icon: docs.length ? 'plus' : 'up', onClick: () => file.current.click() }, docs.length ? t('继续添加', 'Add files') : t('选择文件', 'Select PDFs')),
+                        React.createElement(Button, { icon: "link", onClick: () => setLink('') }, t('输入链接', 'From URL'))))),
+            link !== null && React.createElement(Dialog, { title: t('从 HTTPS 链接导入', 'Import from HTTPS URL'), close: () => setLink(null) },
+                React.createElement("input", { type: "url", "aria-label": "PDF URL", value: link, onChange: e => setLink(e.target.value), placeholder: "https://\u2026/paper.pdf" }),
+                React.createElement("small", null, t('仅支持可跨域读取的 PDF 直链。若链接受限，请先下载再选择文件。', 'Only direct, CORS-enabled PDF links. For restricted links, download the file first.')),
+                React.createElement(Button, { disabled: !link.trim() || fetching, onClick: addLink }, fetching ? t('读取中…', 'Loading…') : t('添加文档', 'Add file'))),
+            docs.length > 0 && React.createElement("div", { className: "pz-selected" }, docs.map(d => React.createElement("div", { className: "pz-row", key: d.id },
+                React.createElement("span", { className: "pz-pdf" }, "PDF"),
+                React.createElement("div", { className: "pz-grow" },
+                    React.createElement("div", { className: "pz-elide", title: d.name }, d.name),
+                    React.createElement("small", null,
+                        size(d.size),
+                        s.jobs.some(j => j.doc === d.id && j.status === 'done') && t(' · 已有译文', ' · Previously translated'))),
+                React.createElement(Button, { icon: "x", className: "ghost", disabled: !!s.uploading, title: t('从本次移除', 'Remove'), onClick: () => set({ selected: s.selected.filter(id => id !== d.id) }) })))),
+            React.createElement("small", null, t('文件保存在本机文库。开始翻译后才向所选模型发送待译文本。', 'Files stay in your local library. Only translation sends text to the selected model.')));
+    }
+    function ModelPicker({ state: s, change }) {
+        const [open, toggle] = useState(false);
+        const [query, search] = useState('');
+        const [cursor, highlight] = useState(-1);
+        const ref = useRef(null);
+        const trigger = useRef(null);
+        const o = s.options;
+        const matches = m => m.provider === o.provider && m.id === o.model;
+        const auto = { provider: 'openai-codex', id: 'auto', name: t('自动选择', 'Auto') };
+        const entries = [];
+        for (const model of s.models) {
+            if (model.provider === auto.provider && entries.at(-1)?.provider !== auto.provider)
+                entries.push(auto);
+            entries.push(model);
+        }
+        const selected = entries.find(matches);
+        const filter = query.toLowerCase().trim();
+        const results = entries.filter(m => `${m.provider} ${m.name} ${m.id}`.toLowerCase().includes(filter));
+        const current = cursor >= 0 && cursor < results.length ? cursor : Math.max(0, results.findIndex(matches));
+        useEffect(() => {
+            if (!open)
+                return;
+            const node = ref.current;
+            const outside = event => { if (!node.contains(event.target))
+                toggle(false); };
+            document.addEventListener('pointerdown', outside);
+            node.querySelector('input').focus({ preventScroll: true });
+            store.loadModels();
+            return () => document.removeEventListener('pointerdown', outside);
+        }, [open]);
+        useEffect(() => {
+            if (open)
+                ref.current.querySelector('.pz-cursor')?.scrollIntoView({ block: 'nearest' });
+        }, [open, current, query]);
+        const choose = m => {
+            if (m)
+                change({ provider: m.provider, model: m.id });
+            toggle(false);
+            trigger.current.focus({ preventScroll: true });
+        };
+        const keydown = e => {
+            if (e.key === 'Escape')
+                choose(null);
+            else if (e.key === 'Enter' && !e.nativeEvent.isComposing)
+                choose(results[current]);
+            else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                highlight((current + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % (results.length || 1));
+            }
+            else
+                return;
+            e.preventDefault();
+            e.stopPropagation();
+        };
+        return React.createElement("div", { className: "pz-row" },
+            React.createElement("span", null, t('翻译模型', 'Model')),
+            React.createElement("div", { className: "pz-model", ref: ref, onBlur: e => { if (!e.currentTarget.contains(e.relatedTarget))
+                    toggle(false); } },
+                React.createElement("button", { className: "pz-model-trigger", ref: trigger, "aria-label": t('翻译模型', 'Model'), "aria-haspopup": "listbox", "aria-expanded": open, title: selected ? `${selected.provider} · ${selected.id}` : undefined, onClick: () => { search(''); highlight(-1); toggle(!open); } },
+                    React.createElement("span", { className: "pz-elide" }, selected ? React.createElement(React.Fragment, null,
+                        selected.name,
+                        " ",
+                        React.createElement("span", null,
+                            "\u00B7 ",
+                            selected.provider)) : t('选择 DSH 模型', 'Select DSH model')),
+                    React.createElement(Icon, { icon: "close" })),
+                open && React.createElement("div", { className: "pz-model-pop", onKeyDown: keydown },
+                    React.createElement("div", { className: "pz-model-search" },
+                        React.createElement(Icon, { icon: "search" }),
+                        React.createElement("input", { type: "text", role: "combobox", "aria-label": t('搜索模型', 'Search models'), "aria-controls": "pz-catalog", "aria-expanded": "true", "aria-activedescendant": results.length ? `pz-option-${current}` : undefined, placeholder: t('搜索模型或提供商…', 'Search models or providers…'), value: query, onChange: e => { search(e.target.value); highlight(0); } })),
+                    React.createElement("div", { className: "pz-model-list", role: "listbox", id: "pz-catalog" },
+                        results.map((m, i) => React.createElement(React.Fragment, { key: JSON.stringify([m.provider, m.id]) },
+                            m.provider !== results[i - 1]?.provider && React.createElement("small", { className: "pz-group" }, m.provider),
+                            React.createElement("button", { type: "button", id: `pz-option-${i}`, role: "option", tabIndex: -1, "aria-selected": matches(m), title: m.id, className: current === i ? 'pz-cursor' : '', onMouseDown: e => e.preventDefault(), onClick: () => choose(m) },
+                                React.createElement("span", { className: "pz-elide" }, m.name),
+                                matches(m) && React.createElement(Icon, { icon: "check" })))),
+                        !results.length && React.createElement("small", { className: "pz-group" }, s.loadingModels ? t('正在加载…', 'Loading…') : filter ? t('未找到模型', 'No matches') : problem('provider'))))));
+    }
+    function RateSettings({ defaults, options, change }) {
+        const { concurrency, qps } = options;
+        const [saving, save] = useState(false);
+        const follow = t('跟随并发', 'Match concurrency');
+        const choices = Array.from({ length: 32 }, (_, i) => React.createElement("option", { key: i + 1, value: i + 1 }, i + 1));
+        const changed = defaults.concurrency !== concurrency || defaults.qps !== qps;
+        const persist = () => perform(async () => {
+            save(true);
+            try {
+                await run('defaultRates', { concurrency, qps });
+                notify(t('已保存默认并发和请求速率', 'Concurrency and request rate defaults saved'));
+            }
+            finally {
+                save(false);
+            }
+        });
+        return React.createElement("div", { className: "pz-rates" },
+            React.createElement("div", { className: "pz-rate-fields" },
+                React.createElement("label", null,
+                    t('并发数', 'Concurrency'),
+                    React.createElement("select", { value: concurrency, onChange: e => change({ concurrency: Number(e.target.value) }) }, choices)),
+                React.createElement("label", null,
+                    t('每秒请求上限 (QPS)', 'Requests/sec (QPS)'),
+                    React.createElement("select", { value: qps, onChange: e => change({ qps: Number(e.target.value) }) },
+                        React.createElement("option", { value: 0 }, follow),
+                        choices))),
+            React.createElement("small", null, t('控制单篇内正文和术语提取的并发。多篇仍依次翻译，遇到限流请调低。', 'Applies to text and terminology within one PDF. Files still run in order. Lower these values if rate limited.')),
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("small", null,
+                    t('默认并发', 'Default'),
+                    " ",
+                    defaults.concurrency,
+                    " \u00B7 QPS ",
+                    defaults.qps || follow),
+                React.createElement(Button, { disabled: !changed || saving, onClick: persist }, t('设为默认', 'Set as default'))));
+    }
+    function Settings({ state: s }) {
+        const o = { ...s.defaultRates, ...s.options };
+        const change = fields => set({ options: { ...s.options, ...fields } });
+        const hasModel = s.models.some(m => m.provider === o.provider && (m.id === o.model || o.model === 'auto'));
+        const [sending, send] = useState(false);
+        const [confirm, ask] = useState(false);
+        const checked = (key, title) => React.createElement("label", { key: key, className: "pz-check" },
+            React.createElement("input", { type: "checkbox", checked: o[key], onChange: e => change({ [key]: e.target.checked }) }),
+            title);
+        const language = key => React.createElement("select", { "aria-label": key === 'from' ? t('源语言', 'Source language') : t('目标语言', 'Target language'), value: o[key], onChange: e => change({ [key]: e.target.value }) }, Object.keys(languages).map(code => React.createElement("option", { key: code, value: code }, languages[code])));
+        const existing = s.jobs.some(j => j.status === 'done' && s.selected.includes(j.doc));
+        const blocked = s.jobs.some(j => active(j) && s.selected.includes(j.doc));
+        const queue = () => perform(async () => {
+            if (s.range === 'custom' && !o.pages)
+                throw Error('pages');
+            if (existing && !confirm)
+                return ask(true);
+            ask(false);
+            send(true);
+            try {
+                await run('enqueue', { ids: s.selected, options: o });
+                set({ selected: [], tab: 'jobs' });
+            }
+            finally {
+                send(false);
+            }
+        });
+        return React.createElement("section", { className: "pz-settings" },
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("h3", null, t('翻译设置', 'Translation settings')),
+                React.createElement(Button, { className: "ghost", onClick: () => set({ options: defaults, range: 'all' }) }, t('恢复默认', 'Reset'))),
+            React.createElement("div", { className: "pz-langs" },
+                language('from'),
+                React.createElement(Button, { icon: "swap", className: "ghost", title: t('交换语言', 'Swap languages'), onClick: () => change({ from: o.to, to: o.from }) }),
+                language('to')),
+            React.createElement(ModelPicker, { state: s, change: change }),
+            !s.loadingModels && !hasModel && React.createElement("small", { className: "pz-warn" }, t('请从 DSH 模型列表中选择可用模型。', 'Choose an available DSH model.')),
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("span", null, t('翻译范围', 'Pages')),
+                React.createElement("div", { className: "pz-segments" }, Object.entries({ all: t('全文', 'All'), first: t('第 1 页', 'First'), custom: t('自定义', 'Custom') }).map(([v, text]) => React.createElement("button", { key: v, "aria-pressed": s.range === v, onClick: () => set({ range: v, options: { ...o, pages: v === 'first' ? '1' : '' } }) }, text)))),
+            s.range === 'custom' && React.createElement("input", { "aria-label": t('页码范围', 'Page ranges'), value: o.pages, placeholder: t('页码范围，例如 1-3,5,8', 'Page range, e.g. 1-3,5,8'), onChange: e => change({ pages: e.target.value.replaceAll('，', ',').replace(/\s/g, '') }) }),
+            React.createElement("div", { className: "pz-row pz-wrap" },
+                React.createElement("span", null, t('输出格式', 'Output')),
+                React.createElement("div", { className: "pz-inline pz-wrap" },
+                    checked('dual', t('双语版', 'Bilingual')),
+                    checked('mono', t('单语版', 'Translated')),
+                    checked('glossary', t('术语表', 'Glossary')))),
+            React.createElement("details", null,
+                React.createElement("summary", null, t('高级设置', 'Advanced options')),
+                React.createElement(RateSettings, { defaults: s.defaultRates, options: o, change: change }),
+                React.createElement("div", { className: "pz-options" },
+                    checked('tables', t('翻译表格', 'Translate tables')),
+                    checked('alternating', t('交替双语页', 'Alternating pages')),
+                    checked('ocr', t('扫描件兼容', 'Scan compatibility')),
+                    checked('ignoreCache', t('忽略翻译缓存', 'Ignore cache')))),
+            !(o.mono || o.dual) && React.createElement("small", { className: "pz-warn" }, problem('format')),
+            o.from === o.to && React.createElement("small", { className: "pz-warn" }, problem('languages')),
+            React.createElement("button", { className: "pz-cta", onClick: queue, disabled: !hasModel || sending || blocked || s.disconnected || !!s.uploading || !s.selected.length || !(o.mono || o.dual) || o.from === o.to },
+                React.createElement(Icon, { icon: "play" }),
+                blocked ? t('已在队列中', 'Already queued') : t('开始翻译', 'Translate'),
+                s.selected.length > 1 ? ` (${s.selected.length})` : ''),
+            confirm && React.createElement(Dialog, { title: t('文库中已有译文', 'Existing translations'), close: () => ask(false) },
+                React.createElement("p", null, t('重新翻译会保留历史版本，可能再次消耗所选模型的额度。', 'Existing versions are kept. This may use additional model quota.')),
+                React.createElement(Button, { onClick: queue }, t('继续翻译', 'Continue'))));
+    }
+    function Cover({ id }) {
+        const ref = useRef(null);
+        const [image, show] = useState('');
+        useEffect(() => {
+            let live = true;
+            const load = () => store.call('cover', { id }).then(src => { if (live)
+                show(src); }).catch(() => { });
+            if (!window.IntersectionObserver) {
+                load();
+                return () => { live = false; };
+            }
+            const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) {
+                observer.disconnect();
+                load();
+            } });
+            observer.observe(ref.current);
+            return () => { live = false; observer.disconnect(); };
+        }, [id]);
+        return React.createElement("span", { ref: ref, className: "pz-cover" }, image ? React.createElement("img", { src: 'data:image/jpeg;base64,' + image, alt: "" }) : React.createElement(Icon, { icon: "doc", size: 24 }));
+    }
+    function pickDoc(id) {
+        const { selected } = store.snapshot();
+        set({ selected: [...new Set([...selected, id])], tab: 'home', detail: null, picking: false });
+    }
+    function Cards({ state: s, items, list }) {
+        return React.createElement("div", { className: 'pz-cards' + (list ? ' list' : '') }, items.map(doc => {
+            const latest = s.jobs.find(j => j.doc === doc.id);
+            return React.createElement("button", { key: doc.id, className: "pz-card", onClick: () => s.picking && !doc.trash ? pickDoc(doc.id) : set({ detail: doc.id }) },
+                React.createElement(Cover, { id: doc.id }),
+                React.createElement("span", { className: "pz-grow" },
+                    React.createElement("strong", { title: doc.name }, doc.name),
+                    React.createElement("small", null,
+                        size(doc.size),
+                        doc.pages ? ` · ${doc.pages} ${t('页', 'pp')}` : ''),
+                    React.createElement(Badge, { status: latest?.status || 'empty' })),
+                list && React.createElement("small", null, date(latest?.created || doc.created)));
+        }));
+    }
+    function Recent({ state: s }) {
+        const last = new Map(s.docs.filter(d => !d.trash).map(d => [d.id, d.created]));
+        for (const job of s.jobs)
+            if (last.has(job.doc))
+                last.set(job.doc, Math.max(job.created, last.get(job.doc)));
+        const items = s.docs.filter(d => !d.trash).sort((a, b) => last.get(b.id) - last.get(a.id)).slice(0, 3);
+        return React.createElement("section", { className: "pz-recent" },
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("h3", null,
+                    React.createElement(Icon, { icon: "clock" }),
+                    t('最近文档', 'Recent documents')),
+                React.createElement(Button, { className: "ghost", onClick: () => set({ tab: 'library' }) },
+                    t('查看全部', 'View all'),
+                    React.createElement(Icon, { icon: "arrow" }))),
+            items.length ? React.createElement(Cards, { items: items, state: s }) : React.createElement("div", { className: "pz-empty" },
+                React.createElement("span", null, t('上传后，原文和翻译版本会保留在本机文库。', 'Your original documents and translations will appear here.')),
+                React.createElement(Button, { icon: "folder", onClick: () => set({ importing: true }) }, t('导入历史译文', 'Import past work'))));
+    }
+    function LibraryView({ state: s }) {
+        const [filter, choose] = useState('all');
+        const [query, search] = useState('');
+        const done = new Set(s.jobs.filter(j => j.status === 'done').map(j => j.doc));
+        const items = s.docs.filter(d => Boolean(d.trash) === (filter === 'trash') && d.name.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || filter === 'trash' || (filter === 'done') === done.has(d.id)));
+        return React.createElement("section", { className: "pz-library" },
+            s.picking && React.createElement("div", { className: "pz-row pz-msg" },
+                t('选择一篇文档加入待翻译列表', 'Choose a document to translate'),
+                React.createElement(Button, { icon: "x", title: t('取消', 'Cancel'), onClick: () => set({ picking: false }) })),
+            React.createElement("div", { className: "pz-row pz-wrap" },
+                React.createElement("label", { className: "pz-search" },
+                    React.createElement(Icon, { icon: "search" }),
+                    React.createElement("input", { type: "search", placeholder: t('搜索文件名', 'Search documents'), value: query, onChange: e => search(e.target.value) })),
+                React.createElement("select", { "aria-label": t('筛选', 'Filter'), value: filter, onChange: e => choose(e.target.value) }, Object.entries({ all: t('全部文档', 'All files'), done: t('已有译文', 'Translated'), empty: t('未翻译', 'Untranslated'), trash: t('回收站', 'Trash') }).map(([key, value]) => React.createElement("option", { key: key, value: key }, value))),
+                React.createElement(Button, { icon: s.list ? 'grid' : 'list', title: t('切换视图', 'Switch view'), onClick: () => set({ list: !s.list }) }),
+                React.createElement(Button, { icon: "folder", onClick: () => set({ importing: true }) }, t('导入历史译文', 'Import past work'))),
+            items.length ? React.createElement(Cards, { items: items, state: s, list: s.list }) : React.createElement("div", { className: "pz-empty" },
+                t('没有符合条件的文档', 'No matching documents'),
+                React.createElement(Button, { onClick: () => set({ tab: 'home', picking: false }) }, t('去上传', 'Upload PDF'))));
+    }
+    function Export({ id, job, kind }) {
+        const [busy, working] = useState(false);
+        const save = () => perform(async () => {
+            working(true);
+            try {
+                const path = await store.call('export', { id, job, kind });
+                set({ saved: path });
+                notify(t('已保存到本机下载目录', 'Saved to Downloads'));
+            }
+            finally {
+                working(false);
+            }
+        });
+        return React.createElement(Button, { icon: "down", disabled: busy, onClick: save }, outputs()[kind]);
+    }
+    function stageLabel(stage) {
+        const names = {
+            prepare: '准备文档', 'Parse PDF and Create Intermediate Representation': '解析 PDF', 'Parse Page Layout': '分析版面',
+            'Parse Formulas and Styles': '识别公式与样式', 'Translate Paragraphs': '翻译正文', 'Typesetting': '排版',
+            'Generate drawing instructions': '生成页面', 'Save PDF': '保存 PDF', 'Extract Terms': '提取术语',
+        };
+        return t(names[stage] || stage, stage === 'prepare' ? 'Preparing' : stage);
+    }
+    function Task({ job, doc, detail = false, current }) {
+        const p = current?.id === job.id ? current : null;
+        const o = job.options;
+        const seconds = ((job.finished - job.started) / 1000).toFixed(1);
+        const act = action => perform(() => run(action, { id: job.id }));
+        return React.createElement("article", { className: "pz-task" },
+            React.createElement("div", { className: "pz-row" },
+                React.createElement("div", { className: "pz-grow" },
+                    detail ? React.createElement("strong", null, date(job.created)) : React.createElement("button", { className: "pz-elide pz-title-link", title: doc.name, onClick: () => set({ detail: doc.id }) }, doc.name),
+                    React.createElement("small", null,
+                        !detail && date(job.created) + ' · ',
+                        job.legacy ? `${t('历史导入', 'Imported')} · ${o.to}` : `${o.from} → ${o.to} · ${o.provider || 'openai-codex'} / ${o.modelName || o.model} · ${t('并发', 'Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1} · ${o.pages ? t(`第 ${o.pages} 页`, `p. ${o.pages}`) : t('全文', 'All')}`,
+                        job.started && job.finished ? ` · ${seconds}s` : '',
+                        job.tokens != null ? ` · ${job.tokens.toLocaleString()} tokens` : '')),
+                React.createElement(Badge, { status: job.status }),
+                active(job) && React.createElement(Button, { onClick: () => act('cancel') }, t('取消', 'Cancel')),
+                ['failed', 'cancelled'].includes(job.status) && React.createElement(Button, { icon: "refresh", onClick: () => act('retry') }, t('重试', 'Retry'))),
+            p && React.createElement(React.Fragment, null,
+                React.createElement("progress", { max: "100", value: p.progress }),
+                React.createElement("small", null,
+                    stageLabel(p.stage),
+                    " \u00B7 ",
+                    p.progress,
+                    "%")),
+            job.error && React.createElement("small", { className: "pz-warn" }, problem(job.error)),
+            job.outputs.length > 0 && React.createElement("div", { className: "pz-inline pz-wrap" }, job.outputs.map(kind => React.createElement(Export, { key: kind, id: job.doc, job: job.id, kind: kind }))));
+    }
+    function Tasks({ state: s }) {
+        const docs = new Map(s.docs.filter(d => !d.trash).map(d => [d.id, d]));
+        const jobs = s.jobs.filter(j => docs.has(j.doc) && !j.legacy);
+        const live = jobs.filter(active).reverse();
+        return React.createElement("section", { className: "pz-tasks" },
+            live.length > 0 && React.createElement("h3", null,
+                t('运行队列', 'Queue'),
+                " \u00B7 ",
+                live.length),
+            live.map(j => React.createElement(Task, { key: j.id, doc: docs.get(j.doc), job: j, current: s.current })),
+            jobs.length > live.length && React.createElement("h3", null, t('任务记录', 'History')),
+            jobs.filter(j => !active(j)).map(j => React.createElement(Task, { key: j.id, doc: docs.get(j.doc), job: j })),
+            !jobs.length && React.createElement("div", { className: "pz-empty" },
+                t('还没有翻译任务', 'No translation tasks yet'),
+                React.createElement(Button, { onClick: () => set({ tab: 'home' }) }, t('新建翻译', 'New translation'))));
+    }
+    function Detail({ doc, state: s }) {
+        const [edit, editing] = useState(false);
+        const [title, rename] = useState(doc.name.slice(0, -4));
+        const [deleting, confirm] = useState(false);
+        const close = () => set({ detail: null });
+        const editDoc = action => perform(async () => {
+            await run(action, { id: doc.id, name: title.trim().replace(/\.pdf$/i, '') + '.pdf' });
+            if (action === 'rename')
+                editing(false);
+            else
+                set({ detail: null, selected: s.selected.filter(id => id !== doc.id) });
+        });
+        const versions = s.jobs.filter(j => j.doc === doc.id);
+        return React.createElement(Dialog, { title: doc.name, close: close }, doc.trash ? React.createElement("div", { className: "pz-row" },
+            React.createElement(Button, { onClick: () => editDoc('restore') }, t('恢复文档', 'Restore')),
+            React.createElement(Button, { className: "danger", onClick: () => deleting ? editDoc('delete') : confirm(true) }, deleting ? t('确认永久删除所有版本？', 'Confirm permanent deletion?') : t('彻底删除', 'Delete forever'))) : React.createElement(React.Fragment, null,
+            React.createElement("div", { className: "pz-inline pz-wrap" },
+                React.createElement(Button, { icon: "plus", onClick: () => pickDoc(doc.id) }, versions.length ? t('重新翻译', 'Translate again') : t('加入翻译', 'Translate')),
+                React.createElement(Export, { id: doc.id, kind: "original" }),
+                React.createElement(Button, { icon: "folder", onClick: () => perform(() => store.call('folder', { id: doc.id })) }, t('文件夹', 'Folder')),
+                React.createElement(Button, { onClick: () => editing(!edit) }, t('重命名', 'Rename')),
+                React.createElement(Button, { icon: "trash", title: t('移入回收站', 'Trash'), onClick: () => editDoc('trash') })),
+            edit && React.createElement("div", { className: "pz-row" },
+                React.createElement("input", { className: "pz-grow", value: title, onChange: e => rename(e.target.value) }),
+                React.createElement(Button, { disabled: !title.trim(), onClick: () => editDoc('rename') }, t('保存', 'Save'))),
+            s.saved && React.createElement(Saved, { path: s.saved }),
+            React.createElement("h3", null,
+                t('翻译记录', 'Versions'),
+                " \u00B7 ",
+                versions.length),
+            versions.map(job => React.createElement(Task, { key: job.id, job: job, doc: doc, detail: true, current: s.current }))));
+    }
+    function Saved({ path }) {
+        return React.createElement("div", { className: "pz-msg pz-row" },
+            React.createElement("span", { className: "pz-grow pz-path", title: path }, path),
+            React.createElement(Button, { icon: "folder", onClick: () => perform(() => store.call('folder')) }, t('打开目录', 'Open folder')),
+            React.createElement(Button, { icon: "x", className: "ghost", title: t('关闭', 'Close'), onClick: () => set({ saved: null }) }));
+    }
+    function Import() {
+        const close = () => set({ importing: false });
+        const [busy, working] = useState(false);
+        const start = () => perform(async () => {
+            working(true);
+            try {
+                const { imported, failed, skipped } = await run('import');
+                set({ tab: 'library', picking: false, importing: false });
+                notify(t(`导入 ${imported} 个版本，跳过 ${skipped}，失败 ${failed}`, `${imported} imported, ${skipped} skipped, ${failed} failed`), failed > 0);
+            }
+            finally {
+                working(false);
+            }
+        });
+        return React.createElement(Dialog, { title: t('导入历史译文', 'Import translations'), close: close },
+            React.createElement("p", null, t('从本项目的 pdf2zh_files 复制原文、译文和术语表。相同原文合并为一篇，不同任务保留为版本。不会删除旧文件，也不会调用模型。', 'Copy matching PDFs and glossaries from pdf2zh_files. Duplicate originals share one record; translations are kept as versions. No files removed or model calls.')),
+            React.createElement(Button, { onClick: start, disabled: busy }, busy ? t('正在导入…', 'Importing…') : t('确认导入', 'Import')));
+    }
+    function Notice() {
+        const { notice } = useStore();
+        return notice && React.createElement("div", { className: 'pz-notice' + (notice.isError ? ' error' : ''), role: "status" }, notice.message);
+    }
+    function Panel() {
+        const s = useStore();
+        const doc = s.docs.find(d => d.id === s.detail);
+        const count = s.jobs.filter(active).length;
+        useEffect(() => {
+            store.sync();
+            store.loadModels();
+        }, []);
+        return React.createElement("div", { className: "pz" },
+            React.createElement("style", null, css),
+            React.createElement("div", { className: "pz-content" },
+                React.createElement("header", { className: "pz-row pz-wrap" },
+                    React.createElement("div", { className: "pz-inline" },
+                        React.createElement("span", { className: "pz-logo" },
+                            React.createElement(Icon, { size: 27 })),
+                        React.createElement("div", null,
+                            React.createElement("h2", null, label('label')),
+                            React.createElement("small", null, "PDFMathTranslate Next"))),
+                    React.createElement(Service, { state: s })),
+                React.createElement("nav", { "aria-label": label('label') }, Object.entries(tabs()).map(([key, text]) => React.createElement("button", { key: key, "aria-current": key === s.tab ? 'page' : undefined, onClick: () => set({ tab: key, picking: false }) },
+                    text,
+                    key === 'jobs' && count > 0 && React.createElement("span", null, count)))),
+                s.disconnected ? React.createElement("div", { className: "pz-row pz-msg pz-warn" },
+                    problem('connection'),
+                    React.createElement(Button, { onClick: () => store.sync() }, t('重新连接', 'Reconnect'))) : s.error && React.createElement("div", { className: "pz-msg pz-warn" }, problem(s.error)),
+                s.saved && !doc && React.createElement(Saved, { path: s.saved }),
+                s.tab === 'home' && React.createElement(React.Fragment, null,
+                    React.createElement("div", { className: "pz-columns" },
+                        React.createElement(FilePicker, { state: s }),
+                        React.createElement(Settings, { state: s })),
+                    React.createElement(Recent, { state: s })),
+                s.tab === 'library' && React.createElement(LibraryView, { state: s }),
+                s.tab === 'jobs' && React.createElement(Tasks, { state: s }),
+                doc && React.createElement(Detail, { key: doc.id, doc: doc, state: s }),
+                s.importing && React.createElement(Import, null)),
+            React.createElement(Notice, null));
+    }
+    function Trailing({ active: isOpen }) {
+        const s = useStore();
+        const count = s.jobs.filter(active).length;
+        return React.createElement(React.Fragment, null,
+            count ? React.createElement("span", { style: { fontSize: 12, fontVariantNumeric: 'tabular-nums' } }, count) : null,
+            !isOpen && s.notice && Toast && React.createElement(Toast, { key: s.notice.message, text: s.notice.message, onDone: () => set({ notice: null }) }));
+    }
+    ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: name, locale: namespace }, Panel));
+    ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+        name: 'sidebar.panellist', id: name, order: 30, label: () => label('label'), locale: namespace,
+    }, ({ size }) => React.createElement(Icon, { size: size })));
+    ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({ name: 'sidebar.panellist.trailing', id: name }, Trailing));
+}
+
+return { name, inject: ['slots', 'locale', 'remote', 'layout'], apply };
+} });

@@ -1,0 +1,226 @@
+import { spawn } from 'node:child_process'
+import { existsSync, realpathSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { defaultProvider } from './catalog.js'
+import { check, Library, rates, UserError } from './library.js'
+
+const here = dirname(realpathSync(fileURLToPath(import.meta.url)))
+const project = resolve(here, '../..')
+const languages = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'it', 'pt', 'ar']
+
+function settings(input, defaults) {
+  check(input && languages.includes(input.from) && languages.includes(input.to) && input.from !== input.to, 'languages')
+  const { from, to, provider = defaultProvider, model, pages } = input
+  check(typeof pages === 'string' && pages.length <= 128 && (!pages || pages.split(',').every(part => {
+    const match = part.match(/^([1-9]\d{0,5})(?:-([1-9]\d{0,5}))?$/)
+    return match && (!match[2] || Number(match[1]) <= Number(match[2]))
+  })), 'pages')
+  check(typeof provider === 'string' && provider && typeof model === 'string' && model, 'provider')
+  const { concurrency, qps } = rates({ ...defaults, ...input })
+  const options = { from, to, provider, model, pages, concurrency, qps: qps || concurrency }
+  for (const key of ['mono', 'dual', 'glossary', 'tables', 'alternating', 'ignoreCache', 'ocr']) options[key] = input[key] === true
+  check(options.mono || options.dual, 'format')
+  return options
+}
+
+function startWorker() {
+  const python = join(project, '.venv/bin/python')
+  check(existsSync(python) && existsSync(join(project, 'pdf2zh_next/main.py')), 'missing')
+  return spawn(python, ['-u', join(here, 'worker.py')], {
+    cwd: project, detached: true, stdio: ['pipe', 'ignore', 'ignore', 'pipe'],
+    env: { ...process.env, PYTHONUTF8: '1', PYTHONPATH: project, GRADIO_ANALYTICS_ENABLED: 'False' },
+  })
+}
+
+// This controller belongs to the plugin, not a panel mount. Only the queue
+// head runs; status changes never start a second copy of the same document.
+export class Studio {
+  status = 'stopped'
+  revision = 1
+  error = null
+  current = null
+  child = null
+  serial = Promise.resolve()
+  constructor({ library = new Library(), models, spawnWorker = startWorker } = {}) {
+    this.library = library
+    this.models = models
+    this.spawnWorker = spawnWorker
+  }
+
+  idle() {
+    clearTimeout(this.timer)
+    const minutes = this.library.idle
+    if (this.status === 'ready' && minutes) {
+      this.timer = setTimeout(() => this.stop(), minutes * 60_000)
+      this.timer.unref()
+    }
+  }
+  start() {
+    if (this.child || this.closed) return
+    this.status = 'starting'
+    this.error = null
+    this.revision++
+    let child
+    try { child = this.spawnWorker() }
+    catch (e) { this.fail(e instanceof UserError ? e.message : 'startup'); return }
+    this.child = child
+    const onExit = () => {
+      if (this.child === child) this.fail(this.status === 'starting' ? 'startup' : 'worker')
+    }
+    child.once('error', onExit)
+    child.once('exit', onExit)
+    child.stdin.on('error', onExit)
+    child.stdio[3].on('error', onExit)
+    const events = createInterface({ input: child.stdio[3] })
+    events.on('line', line => {
+      if (this.child !== child) return
+      try { this.event(JSON.parse(line)) } catch { this.fail('worker') }
+    })
+  }
+  stop() {
+    clearTimeout(this.timer)
+    const child = this.child
+    this.child = null
+    this.status = 'stopped'
+    this.error = null
+    this.revision++
+    // BabelDOC spawns processes. Only signal our own detached process group.
+    if (child?.pid) {
+      try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill() }
+    }
+  }
+  fail(reason) {
+    this.stop()
+    this.status = 'failed'
+    this.error = reason
+    if (this.current) this.library.finish(this.current.id, 'failed', reason)
+    this.current = null
+    while (this.library.next()) this.library.finish(this.library.next(), 'failed', reason)
+  }
+  event(data) {
+    if (data.type === 'ready') {
+      this.status = 'ready'
+      this.revision++
+      this.pump()
+    } else if (this.current && data.type === 'progress') {
+      if (data.pages) {
+        this.library.setPages(this.current.doc, data.pages)
+        this.revision++
+      }
+      this.current.progress = data.progress
+      this.current.stage = data.stage
+    } else if (this.current && data.type === 'finish') {
+      if (data.error) this.library.finish(this.current.id, 'failed', data.error)
+      else this.library.finish(this.current.id, 'done', null, data.outputs, data.tokens)
+      this.current = null
+      this.status = 'ready'
+      this.revision++
+      this.pump()
+    }
+  }
+  pump() {
+    if (this.current) return
+    const id = this.library.next()
+    if (!id) return this.idle()
+    if (!this.child) return this.start()
+    if (this.status !== 'ready') return
+    clearTimeout(this.timer)
+    const { doc, options } = this.library.job(id)
+    this.current = { id, doc, progress: 0, stage: 'prepare' }
+    this.library.start(id)
+    this.status = 'running'
+    this.revision++
+    const command = { source: this.library.original(doc), directory: this.library.version(doc, id), options }
+    this.child.stdin.write(JSON.stringify(command) + '\n')
+  }
+  run(request) {
+    // Serialize edits/uploads; keep read-only polling and cover generation off this lane.
+    if (['status', 'cover', 'models', 'folder'].includes(request?.action)) return this.handle(request)
+    const result = this.serial.then(() => this.handle(request))
+    this.serial = result.catch(() => {})
+    return result
+  }
+  async optionsFor(input, defaults = this.library.defaultRates) {
+    const options = settings(input, defaults)
+    // Pin auto to the actual catalog entry for reproducible version history.
+    const models = await this.models().catch(() => [])
+    const selected = models.find(m => m.provider === options.provider && (options.model === 'auto' || m.id === options.model))
+    check(selected, 'provider')
+    options.model = selected.id
+    options.modelName = selected.name
+    check(!this.closed)
+    return options
+  }
+  async handle(request) {
+    check(!this.closed && request)
+    const lib = this.library
+    const { action, id } = request
+    switch (action) {
+      case 'status':
+        return { status: this.status, error: this.error, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
+          revision: this.revision, ...(request.revision === this.revision ? {} : lib.list()) }
+      case 'models': return this.models()
+      case 'cover': return lib.thumbnail(id)
+      case 'folder': return lib.openFolder(id)
+      case 'export': return lib.exportFile(request)
+      case 'begin': return lib.begin(request)
+      case 'append': {
+        const result = await lib.append(request)
+        if (result) this.revision++
+        return result
+      }
+      case 'import': {
+        const result = await lib.importLegacy(join(project, 'pdf2zh_files'))
+        this.revision++
+        return result
+      }
+      case 'rename': case 'trash': case 'restore': case 'delete':
+        await lib.edit(request); this.revision++; break
+      case 'defaultRates': lib.defaultRates = request; break
+      case 'idle': lib.idle = request.minutes; this.idle(); break
+      case 'start': this.start(); break
+      case 'restart': case 'stop':
+        check(!this.current && !lib.next(), 'busy')
+        this.stop()
+        if (action === 'restart') this.start()
+        break
+      case 'enqueue': {
+        const options = await this.optionsFor(request.options)
+        const ids = request.ids
+        check(Array.isArray(ids) && ids.length && ids.length <= 100 && new Set(ids).size === ids.length)
+        for (const doc of ids) { lib.doc(doc); check(!lib.active(doc), 'busy') }
+        for (const doc of ids) lib.enqueue(doc, options)
+        this.revision++
+        this.pump()
+        break
+      }
+      case 'retry': {
+        const job = lib.job(id)
+        check(job.status === 'failed' || job.status === 'cancelled')
+        lib.enqueue(job.doc, await this.optionsFor(job.options, { concurrency: 1, qps: 1 }))
+        this.revision++
+        this.pump()
+        break
+      }
+      case 'cancel': {
+        const job = lib.job(id)
+        check(['queued', 'running'].includes(job.status))
+        lib.finish(id, 'cancelled')
+        if (this.current?.id === id) { this.stop(); this.current = null }
+        this.revision++
+        this.pump()
+        break
+      }
+      default: throw new UserError('invalid')
+    }
+    return null
+  }
+  async close() {
+    this.closed = true
+    this.stop()
+    await this.serial
+    this.library.close()
+  }
+}

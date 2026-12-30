@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { EventEmitter } from 'node:events'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
+import test from 'node:test'
+import { Library } from './library.js'
+import { Studio } from './studio.js'
+
+const options = { from: 'en', to: 'zh-CN', model: 'auto', pages: '1-3,5', dual: true }
+const bytes = tag => Buffer.from(`%PDF-1.7\n${tag}\n%%EOF`)
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'pdf2zh-studio-'))
+  const library = new Library(join(root, 'data'), () => join(root, 'downloads'))
+  const workers = []
+  const models = async () => [
+    { provider: 'senx', id: 'catalog-model', name: 'Other route' },
+    { provider: 'openai-codex', id: 'catalog-model', name: 'Codex model' },
+  ]
+  const studio = new Studio({ library, models, spawnWorker() {
+    const worker = new EventEmitter()
+    worker.stdin = new PassThrough()
+    worker.stdio = { 3: new PassThrough() }
+    worker.send = event => worker.stdio[3].write(JSON.stringify(event) + '\n')
+    workers.push(worker)
+    return worker
+  } })
+  t.after(async () => {
+    if (!studio.closed) await studio.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  const call = (action, args) => studio.run({ ...args, action })
+  async function upload(tag, name = `${tag}.pdf`) {
+    const file = bytes(tag)
+    const id = await call('begin', { name, size: file.length })
+    const append = (offset, part) => call('append', { id, offset, data: part.toString('base64') })
+    assert.equal(await append(0, file.subarray(0, 6)), null)
+    return append(6, file.subarray(6))
+  }
+  return { root, library, studio, workers, call, upload }
+}
+
+test('upload is local, content-addressed, bounded and does not overwrite downloads', async t => {
+  const { call, upload, workers, root } = await fixture(t)
+  const { id } = await upload('one', '../one.pdf')
+  assert.deepEqual(await upload('one', 'copy.pdf'), { id, duplicate: true })
+  const status = await call('status')
+  assert.equal(status.docs.length, 1)
+  assert.equal(status.docs[0].name, 'one.pdf')
+  assert.equal((await call('status', { revision: status.revision })).docs, undefined)
+  await assert.rejects(call('begin', { name: 'large.pdf', size: 101 * 1024 ** 2 }), /size/)
+  await assert.rejects(call('begin', { name: 'image.png', size: 50 }), /pdf/)
+  const invalid = await call('begin', { name: 'fake.pdf', size: 8 })
+  await assert.rejects(call('append', { id: invalid, offset: 1, data: 'YWJj' }), /invalid/)
+  await assert.rejects(call('append', { id: invalid, offset: 0, data: 'YWJj' }), /pdf/)
+  await assert.rejects(call('export', { id: '../../', kind: 'original' }), /missingDoc/)
+  const args = { id, kind: 'original' }
+  assert.equal(await call('export', args), join(root, 'downloads/one.pdf'))
+  const second = await call('export', args)
+  assert.equal(second, join(root, 'downloads/one_2.pdf'))
+  assert.deepEqual(await readFile(second), bytes('one'))
+  assert.equal(workers.length, 0)
+})
+
+test('legacy sessions are copied once, grouped by original, and export is version-scoped', async t => {
+  const { root, library, workers, upload } = await fixture(t)
+  const old = join(root, 'pdf2zh_files')
+  for (const tag of ['a','b']) {
+    const dir = join(old, randomUUID())
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'paper.pdf'), bytes('paper'))
+    await writeFile(join(dir, 'paper.zh-CN.dual.pdf'), bytes(tag))
+    await writeFile(join(dir, 'paper.zh-CN.glossary.csv'), 'word,词')
+    await symlink(join(dir, 'paper.pdf'), join(dir, 'paper.zh-CN.mono.pdf'))
+    await writeFile(join(dir, 'unmatched.en.mono.pdf'), bytes('orphan'))
+  }
+  assert.deepEqual(await library.importLegacy(old), { imported: 2, skipped: 0, failed: 0 })
+  assert.deepEqual(await library.importLegacy(old), { imported: 0, skipped: 2, failed: 0 })
+  const { docs, jobs } = library.list()
+  assert.equal(docs.length, 1)
+  assert.equal(jobs.length, 2)
+  const id = docs[0].id, job = jobs[0].id
+  assert.equal(jobs[0].status, 'done')
+  assert.deepEqual(jobs[0].outputs.sort(), ['dual', 'glossary'])
+  assert.equal(await readFile(await library.exportFile({ id, job, kind: 'glossary' }), 'utf8'), 'word,词')
+  const other = await upload('other')
+  await assert.rejects(library.exportFile({ id: other.id, job, kind:'dual' }), /invalid/)
+  await assert.rejects(library.exportFile({ id, job, kind:'mono' }), /invalid/)
+  assert.equal(workers.length, 0)
+})
+
+test('enqueue starts one worker on demand, records progress, cancels and retries safely', async t => {
+  const { call, workers, upload, library } = await fixture(t)
+  const a = await upload('a'), b = await upload('b')
+  const request = { ids: [a.id, b.id], options }
+  await assert.rejects(call('enqueue', { ...request, options: { ...options, pages: '3-1' } }), /pages/)
+  await assert.rejects(call('enqueue', { ...request, options: { ...options, model: 'other' } }), /provider/)
+  assert.equal(workers.length, 0)
+  await call('enqueue', request)
+  await call('start')
+  assert.equal(workers.length, 1)
+  assert.equal((await call('status')).status, 'starting')
+  await assert.rejects(call('enqueue', request), /busy/)
+  workers[0].send({ type: 'ready' })
+  const { current } = await call('status')
+  assert.equal(current.doc, a.id)
+  const saved = JSON.parse(workers[0].stdin.read()).options
+  assert.equal(saved.model, 'catalog-model')
+  assert.equal(saved.provider, 'openai-codex')
+  assert.equal(saved.modelName, 'Codex model')
+  await assert.rejects(call('stop'), /busy/)
+  await assert.rejects(call('trash', { id:b.id }), /busy/)
+  workers[0].send({ type:'progress', progress: 57, stage: 'Typesetting', pages: 9 })
+  assert.equal((await call('status')).current.progress, 57)
+  assert.equal(library.doc(a.id).pages, 9)
+  await call('cancel', { id: current.id })
+  assert.equal(library.job(current.id).status, 'cancelled')
+  assert.equal(workers.length, 2)
+  workers[1].send({ type: 'ready' })
+  workers[0].send({ type: 'finish', outputs: ['dual'] })
+  assert.equal((await call('status')).current.doc, b.id)
+  await call('retry', { id: current.id })
+  workers[1].send({ type: 'finish', error: 'translation' })
+  const retry = (await call('status')).current
+  assert.equal(retry.doc, a.id)
+  assert.notEqual(retry.id, current.id)
+  workers[1].send({ type:'finish', outputs:['dual'], tokens:55 })
+  assert.equal(library.job(retry.id).tokens, 55)
+  assert.equal((await call('status')).status, 'ready')
+  await assert.rejects(call('retry', { id: retry.id }), /invalid/)
+})
+
+test('idle shutdown only affects a ready worker and may be disabled', async t => {
+  const { call, workers, upload } = await fixture(t)
+  const { id } = await upload('idle')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  await call('start')
+  workers[0].send({ type:'ready' })
+  assert.equal((await call('status')).idle, 15)
+  t.mock.timers.tick(14 * 60_000)
+  assert.equal((await call('status')).status, 'ready')
+  await call('enqueue', { ids:[id], options })
+  t.mock.timers.tick(30 * 60_000)
+  assert.equal((await call('status')).status, 'running')
+  workers[0].send({ type:'finish', outputs:['dual'] })
+  t.mock.timers.tick(15 * 60_000)
+  assert.equal((await call('status')).status, 'stopped')
+  await call('idle', { minutes:0 })
+  await call('restart')
+  workers[1].send({ type:'ready' })
+  t.mock.timers.tick(60 * 60_000)
+  assert.equal((await call('status')).status, 'ready')
+  await call('stop')
+})
+
+test('reopening the library keeps documents but never replays unfinished work', async t => {
+  const { call, studio, upload, library } = await fixture(t)
+  const { id } = await upload('resume')
+  await call('defaultRates', { concurrency: 5, qps: 2 })
+  await call('rename', { id, name:'New.pdf' })
+  await call('enqueue', { ids:[id], options })
+  await studio.close()
+  const reopened = new Library(library.root)
+  try {
+    assert.deepEqual(reopened.defaultRates, { concurrency: 5, qps: 2 })
+    assert.equal(reopened.next(), undefined)
+    assert.equal(reopened.list().jobs[0].error, 'interrupted')
+    assert.equal(reopened.doc(id).name, 'New.pdf')
+    await assert.rejects(reopened.edit({ id, action:'delete' }), /invalid/)
+    await reopened.edit({ id, action:'trash' })
+    await reopened.edit({ id, action:'restore' })
+    assert.equal(reopened.doc(id).trash, 0)
+    await reopened.edit({ id, action:'trash' })
+    await reopened.edit({ id, action:'delete' })
+    assert.deepEqual(reopened.list(), { docs:[], jobs:[] })
+  } finally { reopened.close() }
+})
+
+test('explicit provider, concurrency and QPS are validated and pinned per job', async t => {
+  const { call, upload, workers } = await fixture(t)
+  const { id } = await upload('parallel')
+  const submit = extra => call('enqueue', { ids:[id], options:{ ...options, ...extra } })
+  assert.deepEqual((await call('status')).defaultRates, { concurrency:1, qps:0 })
+  await assert.rejects(submit({ provider:'missing' }), /provider/)
+  for (const invalid of [{ concurrency:0 }, { concurrency:33 }, { qps:-1 }, { qps:1.1 }]) {
+    await assert.rejects(submit(invalid), /rates/)
+    await assert.rejects(call('defaultRates', { concurrency:4, qps:2, ...invalid }), /rates/)
+  }
+  await call('defaultRates', { concurrency:4, qps:0 })
+  assert.equal(workers.length, 0)
+  await submit({ provider:'senx', model:'catalog-model' })
+  workers[0].send({ type:'ready' })
+  const first = JSON.parse(workers[0].stdin.read()).options
+  assert.equal(first.provider, 'senx')
+  assert.equal(first.modelName, 'Other route')
+  assert.equal(first.concurrency, 4)
+  assert.equal(first.qps, 4)
+  workers[0].send({ type:'finish', error:'translation' })
+  await call('defaultRates', { concurrency:1, qps:0 })
+  await call('retry', { id:(await call('status')).jobs[0].id })
+  assert.deepEqual(JSON.parse(workers[0].stdin.read()).options, first)
+  workers[0].send({ type:'finish', outputs:['dual'] })
+  await submit({ concurrency:8, qps:2 })
+  const override = JSON.parse(workers[0].stdin.read()).options
+  assert.equal(override.concurrency, 8)
+  assert.equal(override.qps, 2)
+  assert.deepEqual((await call('status')).defaultRates, { concurrency:1, qps:0 })
+})

@@ -1,0 +1,758 @@
+diff --git a/pdf2zh_next/__init__.py b/pdf2zh_next/__init__.py
+index 3ec04bbb..368ff959 100644
+--- a/pdf2zh_next/__init__.py
++++ b/pdf2zh_next/__init__.py
+@@ -5,6 +5,7 @@ from pdf2zh_next.config import BingSettings
+ from pdf2zh_next.config import DeepLSettings
+ from pdf2zh_next.config import DeepSeekSettings
+ from pdf2zh_next.config import DifySettings
++from pdf2zh_next.config import DSHSettings
+ from pdf2zh_next.config import GeminiSettings
+ from pdf2zh_next.config import GoogleSettings
+ from pdf2zh_next.config import GrokSettings
+@@ -55,6 +56,7 @@ __all__ = [
+     "AzureSettings",
+     "AnythingLLMSettings",
+     "DifySettings",
++    "DSHSettings",
+     "GrokSettings",
+     "GroqSettings",
+     "QwenMtSettings",
+diff --git a/pdf2zh_next/config/__init__.py b/pdf2zh_next/config/__init__.py
+index 91121f71..f6c55835 100644
+--- a/pdf2zh_next/config/__init__.py
++++ b/pdf2zh_next/config/__init__.py
+@@ -13,6 +13,7 @@ from pdf2zh_next.config.translate_engine_model import ClaudeCodeSettings
+ from pdf2zh_next.config.translate_engine_model import DeepLSettings
+ from pdf2zh_next.config.translate_engine_model import DeepSeekSettings
+ from pdf2zh_next.config.translate_engine_model import DifySettings
++from pdf2zh_next.config.translate_engine_model import DSHSettings
+ from pdf2zh_next.config.translate_engine_model import GeminiSettings
+ from pdf2zh_next.config.translate_engine_model import GoogleSettings
+ from pdf2zh_next.config.translate_engine_model import GrokSettings
+@@ -48,6 +49,7 @@ __all__ = [
+     "AzureSettings",
+     "AnythingLLMSettings",
+     "DifySettings",
++    "DSHSettings",
+     "GrokSettings",
+     "GroqSettings",
+     "QwenMtSettings",
+diff --git a/pdf2zh_next/config/model.py b/pdf2zh_next/config/model.py
+index 2b017e47..73c68721 100644
+--- a/pdf2zh_next/config/model.py
++++ b/pdf2zh_next/config/model.py
+@@ -75,6 +75,9 @@ class GUISettings(BaseModel):
+     disable_config_auto_save: bool = Field(
+         default=False, description="Disable automatic saving of configuration"
+     )
++    no_browser: bool = Field(
++        default=False, description="Do not open a browser when starting the WebUI"
++    )
+     server_port: int = Field(default=7860, description="WebUI port")
+     ui_lang: str | None = Field(default="en", description="UI language")
+ 
+diff --git a/pdf2zh_next/config/translate_engine_model.py b/pdf2zh_next/config/translate_engine_model.py
+index ec4f7d83..e2604ef7 100644
+--- a/pdf2zh_next/config/translate_engine_model.py
++++ b/pdf2zh_next/config/translate_engine_model.py
+@@ -793,6 +793,26 @@ GUI_PASSWORD_FIELDS.append("openai_compatible_api_key")
+ GUI_SENSITIVE_FIELDS.append("openai_compatible_base_url")
+ 
+ 
++class DSHSettings(BaseModel):
++    """Use a provider and model configured in the local DSH instance."""
++
++    translate_engine_type: Literal["DSH"] = Field(default="DSH")
++    support_llm: Literal["yes", "no"] = Field(default="yes")
++    dsh_provider: str = Field(default="openai-codex", description="DSH provider ID")
++    dsh_model: str = Field(
++        default="auto",
++        description="DSH model ID (auto: first model from the selected provider)",
++    )
++
++    def validate_settings(self) -> None:
++        self.dsh_provider = self.dsh_provider.strip()
++        if not self.dsh_provider or self.dsh_provider in (".", ".."):
++            raise ValueError("DSH provider ID is required")
++        self.dsh_model = self.dsh_model.strip()
++        if not self.dsh_model:
++            raise ValueError("DSH model ID is required")
++
++
+ class AliyunDashScopeSettings(BaseModel):
+     """Aliyun DashScope settings"""
+ 
+@@ -970,6 +990,7 @@ TRANSLATION_ENGINE_SETTING_TYPE: TypeAlias = (
+     | GroqSettings
+     | QwenMtSettings
+     | OpenAICompatibleSettings
++    | DSHSettings
+     | ClaudeCodeSettings
+     | CLISettings
+ )
+diff --git a/pdf2zh_next/gui.py b/pdf2zh_next/gui.py
+index 7a86179e..7d3f2e4c 100644
+--- a/pdf2zh_next/gui.py
++++ b/pdf2zh_next/gui.py
+@@ -4,6 +4,7 @@ import csv
+ import io
+ import logging
+ import shutil
++import subprocess
+ import tempfile
+ import typing
+ import uuid
+@@ -11,6 +12,8 @@ import zipfile
+ from enum import Enum
+ from pathlib import Path
+ from string import Template
++from urllib.parse import parse_qs
++from urllib.parse import urlsplit
+ 
+ import chardet
+ import gradio as gr
+@@ -322,9 +325,27 @@ if settings.gui_settings.enabled_services:
+         x for x in available_services if x.lower() in enabled_services
+     ]
+ 
++# Never expose the local DSH login through a normal network-facing WebUI.
++dsh_enabled = settings.dsh or settings.term_dsh or (
++    bool(settings.gui_settings.enabled_services) and "DSH" in available_services
++)
++if not dsh_enabled:
++    available_services = [name for name in available_services if name != "DSH"]
++elif settings.dsh and "DSH" not in available_services:
++    raise ValueError("Include DSH in --enabled-services to use --dsh")
++
+ assert available_services, "No translation service is enabled"
+ 
+ 
++def _selected_service(config):
++    """Honor the configured engine even before Gradio's page-load callback."""
++    for name in available_services:
++        if getattr(config, TRANSLATION_ENGINE_METADATA_MAP[name].cli_flag_name):
++            return name
++    return available_services[0]
++
++
++initial_service = _selected_service(settings)
+ disable_gui_sensitive_input = settings.gui_settings.disable_gui_sensitive_input
+ 
+ 
+@@ -353,6 +374,67 @@ def _get_unique_dest_path(output_dir: Path, original_name: str) -> Path:
+         index += 1
+ 
+ 
++def _dsh_download_dir() -> Path:
++    # Respect localized Linux download folders (e.g. ~/下载).
++    xdg = shutil.which("xdg-user-dir")
++    if xdg:
++        try:
++            directory = Path(
++                subprocess.check_output([xdg, "DOWNLOAD"], text=True, timeout=3).strip()
++            )
++            if directory.is_absolute():
++                return directory / "PDFMathTranslate"
++        except (OSError, subprocess.SubprocessError):
++            pass
++    return Path.home() / "Downloads" / "PDFMathTranslate"
++
++
++def _save_dsh_result(state, name):
++    # A browser event is untrusted. Match a name to this session's generated
++    # files, never copy an event's path, a preview, or the uploaded original.
++    outputs = state.get("dsh_outputs", {})
++    source = outputs.get(name) if isinstance(name, str) else None
++    if not dsh_enabled or not source:
++        raise gr.Error(_("This translation is no longer available."))
++
++    try:
++        source = Path(source)
++        session = str(uuid.UUID(state["session_id"]))
++        expected = Path("pdf2zh_files").resolve() / session / source.name
++        if source.resolve() != expected or not source.is_file():
++            raise gr.Error(_("This translation is no longer available."))
++        directory = _dsh_download_dir()
++        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
++        if directory.is_symlink():
++            raise OSError("Unexpected symlink in download directory")
++        dest = _get_unique_dest_path(directory, source.name)
++        with source.open("rb") as src, dest.open("xb") as dst:
++            try:
++                shutil.copyfileobj(src, dst)
++            except OSError:
++                dest.unlink(missing_ok=True)
++                raise
++    except (OSError, ValueError) as exc:
++        raise gr.Error(_("Could not save the file. Check your Downloads folder.")) from exc
++
++    gr.Info(_("Saved to Downloads."))
++    return gr.update(value=str(dest), visible=True)
++
++
++def _dsh_file_selected(state, event: gr.SelectData):
++    return _save_dsh_result(state, event.value)
++
++
++def _dsh_file_downloaded(state, event: gr.DownloadData, request: gr.Request):
++    # The desktop sidebar denies native downloads. A regular browser already
++    # saves the link itself, so don't make a second copy there.
++    referrer = request.headers.get("referer", "")
++    sidebar = parse_qs(urlsplit(referrer).query).get("dsh") == ["1"]
++    if not sidebar and "Electron/" not in request.headers.get("user-agent", ""):
++        return gr.skip()
++    return _save_dsh_result(state, event.file.orig_name)
++
++
+ def download_with_limit(url: str, save_path: str, size_limit: int = None) -> str:
+     """
+     This function downloads a file from a URL and saves it to a specified path.
+@@ -639,6 +721,8 @@ def _build_translate_settings(
+ 
+     # Term extraction options
+     term_service = ui_inputs.get("term_service")
++    if not dsh_enabled and "DSH" in (service, term_service):
++        raise ValueError("Restart with --gui --dsh to use the local DSH plugin")
+     term_rate_limit_mode = ui_inputs.get("term_rate_limit_mode")
+     term_rpm_input = ui_inputs.get("term_rpm_input")
+     term_concurrent_threads = ui_inputs.get("term_concurrent_threads")
+@@ -1181,6 +1265,8 @@ async def translate_files(
+     # Reset results for new translation run, but keep display_map for uploaded files
+     state["results"] = {}
+     state["file_order"] = []
++    if dsh_enabled:
++        state["dsh_outputs"] = {}
+ 
+     # Ensure display_map exists (it might have been populated by on_file_upload)
+     if "display_map" not in state:
+@@ -1311,6 +1397,11 @@ async def translate_files(
+             }
+             state["results"][filename] = result_entry
+             state["file_order"].append(filename)
++            if dsh_enabled:
++                for key in ("mono", "dual", "glossary"):
++                    path = result_entry[key]
++                    if path:
++                        state["dsh_outputs"][Path(path).name] = path
+ 
+             # Update maps for dropdown
+             if result_entry["mono"]:
+@@ -1392,6 +1483,17 @@ async def translate_files(
+         # Final UI State
+         token_info = f"\n\n**Total Token Usage:** Total {all_token_usage['total']} (Prompt {all_token_usage['prompt']}, Cache Hit {all_token_usage['cache_hit_prompt']}, Completion {all_token_usage['completion']})"
+ 
++        if dsh_enabled:
++            for archive, available in (
++                (zip_path, True),
++                (zip_mono_path, has_mono),
++                (zip_dual_path, has_dual),
++                (zip_glossary_path, has_glossary),
++            ):
++                if available:
++                    state["dsh_outputs"][archive.name] = str(archive)
++            token_info += "\n\n" + _("Click a filename to save it to Downloads/PDFMathTranslate.")
++
+         # Determine final preview (last file processed or first)
+         last_file_key = state["file_order"][-1] if state["file_order"] else None
+         final_preview_label = None
+@@ -2478,6 +2580,13 @@ with gr.Blocks(
+ 
+                             # 主界面左侧保留翻译按钮和已翻译下载区
+                             output_title = gr.Markdown(_("## Translated"), visible=False)
++                            if dsh_enabled:
++                                dsh_saved_path = gr.Textbox(
++                                    label=_("Last file saved locally"),
++                                    interactive=False,
++                                    show_copy_button=True,
++                                    visible=False,
++                                )
+                             output_file_mono = gr.File(
+                                 label=_("Download Translation (Mono)"), visible=False
+                             )
+@@ -2540,7 +2649,7 @@ with gr.Blocks(
+                         _(
+                             "Free translation service provided by [SiliconFlow](https://siliconflow.cn)"
+                         ),
+-                        visible=True,
++                        visible=initial_service == "SiliconFlowFree",
+                     )
+ 
+                     detail_index = 0
+@@ -2549,7 +2658,7 @@ with gr.Blocks(
+                         service = gr.Dropdown(
+                             label=_("Service"),
+                             choices=available_services,
+-                            value=available_services[0],
++                            value=initial_service,
+                         )
+ 
+                         __gui_service_arg_names = []
+@@ -2763,6 +2872,7 @@ with gr.Blocks(
+                                 + [
+                                     metadata.translate_engine_type
+                                     for metadata in TERM_EXTRACTION_ENGINE_METADATA
++                                    if dsh_enabled or metadata.translate_engine_type != "DSH"
+                                 ],
+                                 value="Follow main translation engine",
+                             )
+@@ -3489,6 +3599,31 @@ with gr.Blocks(
+             }
+         )
+ 
++        if dsh_enabled:
++            dsh_files = [
++                output_file_mono,
++                output_file_dual,
++                output_file_glossary,
++                output_file_zip,
++                output_file_zip_mono,
++                output_file_zip_dual,
++                output_file_zip_glossary,
++            ]
++            for triggers, handler in (
++                ([file.select for file in dsh_files], _dsh_file_selected),
++                ([file.download for file in dsh_files], _dsh_file_downloaded),
++            ):
++                gr.on(
++                    triggers=triggers,
++                    fn=handler,
++                    inputs=[state],
++                    outputs=[dsh_saved_path],
++                    api_name=False,
++                    show_progress="hidden",
++                    concurrency_id="dsh-save",
++                    concurrency_limit=1,
++                )
++
+         file_input.upload(
+             on_file_upload,
+             inputs=[file_input, state],
+@@ -3833,14 +3968,7 @@ with gr.Blocks(
+ 
+                 updates: list = []
+ 
+-                # Determine selected service by cli flag
+-                selected_service = None
+-                for metadata in TRANSLATION_ENGINE_METADATA:
+-                    if getattr(fresh_settings, metadata.cli_flag_name, False):
+-                        selected_service = metadata.translate_engine_type
+-                        break
+-                if not selected_service:
+-                    selected_service = available_services[0]
++                selected_service = _selected_service(fresh_settings)
+                 llm_support = LLM_support_index_map.get(selected_service, False)
+ 
+                 # Follow the EXACT order of ui_setting_controls
+@@ -4378,6 +4506,24 @@ def setup_gui(
+ 
+     user_list, html = parse_user_passwd(auth_file, welcome_page)
+ 
++    if dsh_enabled:
++        if share or settings.gui_settings.share:
++            raise ValueError("DSH translation requires a local-only WebUI")
++        if auth_file and not user_list:
++            raise ValueError("DSH WebUI authentication file is missing or empty")
++        # Do not fall back to a public Gradio tunnel if the local port is busy.
++        demo.launch(
++            server_name="127.0.0.1",
++            debug=True,
++            inbrowser=inbrowser,
++            share=False,
++            server_port=server_port,
++            auth=user_list or None,
++            auth_message=html,
++            allowed_paths=[str(p) for p in pdf_preview_allowed_paths],
++        )
++        return
++
+     if not auth_file or not user_list:
+         try:
+             demo.launch(
+diff --git a/pdf2zh_next/gui_translation.yaml b/pdf2zh_next/gui_translation.yaml
+index f1b1a8bd..ec4114cd 100644
+--- a/pdf2zh_next/gui_translation.yaml
++++ b/pdf2zh_next/gui_translation.yaml
+@@ -929,6 +929,15 @@ zh:
+   Disable monolingual output: 禁用单语输出
+   Disable rich text translation (maybe improve compatibility): 禁用富文本翻译（可能提升兼容性）
+   Document Preview: 文档预览
++  Click a filename to save it to Downloads/PDFMathTranslate.: 点击文件名，保存到本机下载目录下的 PDFMathTranslate 文件夹。
++  Last file saved locally: 最近保存到本机的文件
++  Saved to Downloads.: 文件已保存到下载目录。
++  This translation is no longer available.: 此翻译结果已失效，请检查当前任务。
++  Could not save the file. Check your Downloads folder.: 无法保存文件，请检查下载目录是否可写。
++  Download All (ZIP): 下载全部结果（ZIP）
++  Download All Mono (ZIP): 下载全部单语版（ZIP）
++  Download All Dual (ZIP): 下载全部双语版（ZIP）
++  Download All Glossaries (ZIP): 下载全部术语表（ZIP）
+   Download Translation (Dual): 下载翻译（双语）
+   Download Translation (Mono): 下载翻译（单语版）
+   Download automatically extracted glossary: 下载自动提取的词汇表
+diff --git a/pdf2zh_next/main.py b/pdf2zh_next/main.py
+index 5cf65db2..6ac2cef9 100644
+--- a/pdf2zh_next/main.py
++++ b/pdf2zh_next/main.py
+@@ -95,6 +95,7 @@ async def main() -> int:
+             auth_file=settings.gui_settings.auth_file,
+             welcome_page=settings.gui_settings.welcome_page,
+             server_port=settings.gui_settings.server_port,
++            inbrowser=not settings.gui_settings.no_browser,
+         )
+         return 0
+ 
+diff --git a/pdf2zh_next/translator/translator_impl/dsh.py b/pdf2zh_next/translator/translator_impl/dsh.py
+new file mode 100644
+index 00000000..01bd9cc2
+--- /dev/null
++++ b/pdf2zh_next/translator/translator_impl/dsh.py
+@@ -0,0 +1,63 @@
++from pathlib import Path
++from urllib.parse import quote
++
++import httpx
++import openai
++from pdf2zh_next.config.model import SettingsModel
++from pdf2zh_next.config.translate_engine_model import OpenAICompatibleSettings
++from pdf2zh_next.config.translate_engine_model import TranslateEngineSettingError
++from pdf2zh_next.translator.base_rate_limiter import BaseRateLimiter
++from pdf2zh_next.translator.translator_impl.openai import OpenAITranslator
++
++
++class DSHTranslator(OpenAITranslator):
++    """Reuse the OpenAI-compatible translator over the local DSH socket only."""
++
++    name = "dsh"
++
++    def __init__(self, settings: SettingsModel, rate_limiter: BaseRateLimiter):
++        socket = Path.home() / ".cache" / "pdf2zh-dsh" / "chat.sock"
++        if not socket.is_socket():
++            raise TranslateEngineSettingError(
++                "Start DSH with the dsh-pdf2zh plugin enabled (see integrations/dsh)."
++            )
++
++        # The SDK requires a key and a URL. Neither is a credential or network
++        # destination: the Unix socket and its directory permissions control access.
++        provider = settings.translate_engine_settings.dsh_provider
++        base_url = "http://localhost/v1"
++        if provider != "openai-codex":
++            base_url += "/providers/" + quote(provider, safe="")
++        client = openai.OpenAI(
++            api_key="local-dsh",
++            base_url=base_url,
++            http_client=httpx.Client(
++                transport=httpx.HTTPTransport(uds=str(socket)), trust_env=False
++            ),
++            timeout=190,
++            max_retries=0,  # DSH manages provider retries.
++        )
++        model = settings.translate_engine_settings.dsh_model
++        if model == "auto":
++            # Resolve before building the cache key so different models never mix.
++            try:
++                models = client.models.list().data
++            except openai.APIError as exc:
++                client.close()
++                raise TranslateEngineSettingError(
++                    "Cannot list models. Check the DSH plugin and selected provider."
++                ) from exc
++            if not models:
++                client.close()
++                raise TranslateEngineSettingError("No DSH models for this provider")
++            model = models[0].id
++
++        local_settings = settings.model_copy()
++        local_settings.translate_engine_settings = OpenAICompatibleSettings(
++            openai_compatible_model=model,
++        ).transform()
++        super().__init__(local_settings, rate_limiter, client=client)
++        # Preserve existing Codex cache keys, but isolate identical model IDs
++        # advertised by different DSH providers.
++        if provider != "openai-codex":
++            self.add_cache_impact_parameters("dsh_provider", provider)
+diff --git a/pdf2zh_next/translator/translator_impl/openai.py b/pdf2zh_next/translator/translator_impl/openai.py
+index cb76168f..f60b5b5d 100644
+--- a/pdf2zh_next/translator/translator_impl/openai.py
++++ b/pdf2zh_next/translator/translator_impl/openai.py
+@@ -23,10 +23,12 @@ class OpenAITranslator(BaseTranslator):
+         self,
+         settings: SettingsModel,
+         rate_limiter: BaseRateLimiter,
++        *,
++        client: openai.OpenAI | None = None,
+     ):
+         super().__init__(settings, rate_limiter)
+         self.timeout = settings.translate_engine_settings.openai_timeout
+-        self.client = openai.OpenAI(
++        self.client = client or openai.OpenAI(
+             base_url=settings.translate_engine_settings.openai_base_url,
+             api_key=settings.translate_engine_settings.openai_api_key,
+             timeout=float(self.timeout) if self.timeout else openai.NOT_GIVEN,
+diff --git a/tests/test_dsh.py b/tests/test_dsh.py
+new file mode 100644
+index 00000000..064de3e1
+--- /dev/null
++++ b/tests/test_dsh.py
+@@ -0,0 +1,175 @@
++import asyncio
++import json
++import sys
++from pathlib import Path
++from unittest.mock import Mock
++from unittest.mock import patch
++
++import httpx
++import pytest
++from pdf2zh_next.config.cli_env_model import CLIEnvSettingsModel
++from pdf2zh_next.config.translate_engine_model import DSHSettings
++from pdf2zh_next.config.translate_engine_model import TranslateEngineSettingError
++from pdf2zh_next.translator.translator_impl.dsh import DSHTranslator
++from pdf2zh_next.translator.utils import get_translator
++
++
++def test_dsh_settings_and_term_extraction():
++    settings = CLIEnvSettingsModel(
++        dsh=True, dsh_detail={"dsh_model": "  my-model  "}
++    ).to_settings_model()
++    settings.validate_settings()
++    assert settings.translate_engine_settings == DSHSettings(dsh_model="my-model")
++    assert (
++        settings.term_extraction_engine_settings == settings.translate_engine_settings
++    )
++    with pytest.raises(ValueError, match="DSH model ID"):
++        DSHSettings(dsh_model=" ").validate_settings()
++
++
++def test_dsh_missing_socket_never_falls_back_to_openai(tmp_path, monkeypatch):
++    monkeypatch.setattr(Path, "home", lambda: tmp_path)
++    with pytest.raises(TranslateEngineSettingError, match="dsh-pdf2zh"):
++        get_translator(CLIEnvSettingsModel(dsh=True).to_settings_model())
++
++
++def test_dsh_uses_local_transport_and_real_model_id(tmp_path, monkeypatch):
++    monkeypatch.setattr(Path, "home", lambda: tmp_path)
++    monkeypatch.setattr(Path, "is_socket", lambda _path: True)
++    monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-used")
++    prompts = []
++
++    def respond(request):
++        assert request.headers["authorization"] == "Bearer local-dsh"
++        if request.url.path == "/v1/models":
++            return httpx.Response(
++                200, json={"object": "list", "data": [{"id": "test"}]}
++            )
++        assert request.url.path == "/v1/chat/completions"
++        body = json.loads(request.content)
++        assert body["model"] == "test"
++        prompts.append(body["messages"][0]["content"])
++        return httpx.Response(
++            200,
++            json={"choices": [{"message": {"role": "assistant", "content": "译文"}}]},
++        )
++
++    settings = CLIEnvSettingsModel(dsh=True).to_settings_model()
++    with patch("httpx.HTTPTransport", return_value=httpx.MockTransport(respond)) as uds:
++        translator = get_translator(settings)
++        uds.assert_called_once_with(uds=str(tmp_path / ".cache/pdf2zh-dsh/chat.sock"))
++        assert isinstance(translator, DSHTranslator)
++        assert translator.model == "test"
++        assert translator.do_llm_translate("Keep {v1}") == "译文"
++        assert settings.translate_engine_settings.dsh_model == "auto"
++        assert prompts[0].endswith("Hello")  # normal translator startup check
++        assert prompts[1] == "Keep {v1}"
++        translator.client.close()
++
++
++def test_dsh_gui_never_falls_back_to_sharing(monkeypatch):
++    monkeypatch.setattr(sys, "argv", ["pytest"])
++    import pdf2zh_next.gui as gui
++
++    monkeypatch.setattr(gui, "dsh_enabled", True)
++    launch = Mock(side_effect=OSError("port busy"))
++    monkeypatch.setattr(gui.demo, "launch", launch)
++    with pytest.raises(ValueError, match="local-only"):
++        gui.setup_gui(share=True)
++    with pytest.raises(OSError, match="port busy"):
++        gui.setup_gui()
++    launch.assert_called_once()
++    assert launch.call_args.kwargs["server_name"] == "127.0.0.1"
++    assert launch.call_args.kwargs["share"] is False
++
++
++@pytest.mark.parametrize("no_browser", [False, True])
++def test_webui_browser_launch_flag(monkeypatch, no_browser):
++    monkeypatch.setattr(sys, "argv", ["pytest"])
++    import pdf2zh_next.gui as gui
++    import pdf2zh_next.main as main
++
++    settings = CLIEnvSettingsModel(
++        basic={"gui": True}, dsh=True, gui_settings={"no_browser": no_browser}
++    ).to_settings_model()
++    monkeypatch.setattr(
++        main.ConfigManager, "initialize_config", Mock(return_value=settings)
++    )
++    monkeypatch.setattr(main.babeldoc.assets.assets, "warmup", Mock())
++    launch = Mock()
++    monkeypatch.setattr(gui, "setup_gui", launch)
++    assert asyncio.run(main.main()) == 0
++    assert launch.call_args.kwargs["inbrowser"] is not no_browser
++
++
++def test_gui_dsh_opt_in_required_for_documents_and_terms(monkeypatch, tmp_path):
++    monkeypatch.setattr(sys, "argv", ["pytest"])
++    import pdf2zh_next.gui as gui
++
++    monkeypatch.setattr(gui, "available_services", ["SiliconFlowFree", "DSH"])
++    assert gui._selected_service(CLIEnvSettingsModel(dsh=True)) == "DSH"
++    monkeypatch.setattr(gui, "dsh_enabled", False)
++    for field in ("service", "term_service"):
++        with pytest.raises(ValueError, match="--gui --dsh"):
++            gui._build_translate_settings(
++                CLIEnvSettingsModel(),
++                tmp_path / "example.pdf",
++                tmp_path,
++                gui.SaveMode.never,
++                {field: "DSH"},
++            )
++
++
++def test_dsh_provider_routes_and_cache_keys(tmp_path, monkeypatch):
++    monkeypatch.setattr(Path, "home", lambda: tmp_path)
++    monkeypatch.setattr(Path, "is_socket", lambda _path: True)
++    routes = []
++
++    def respond(request):
++        routes.append(request.url.path)
++        if request.url.path.endswith("/models"):
++            return httpx.Response(200, json={"data": [{"id": "shared-model"}]})
++        assert json.loads(request.content)["model"] == "shared-model"
++        return httpx.Response(200, json={"choices": [{"message": {"content": "译文"}}]})
++
++    settings = CLIEnvSettingsModel(
++        dsh=True, dsh_detail={"dsh_provider": "senx"}
++    ).to_settings_model()
++    settings.validate_settings()
++    with patch("httpx.HTTPTransport", return_value=httpx.MockTransport(respond)):
++        translator = get_translator(settings)
++        assert translator.cache.params["dsh_provider"] == "senx"
++        assert translator.model == "shared-model"
++        assert routes == [
++            "/v1/providers/senx/models",
++            "/v1/providers/senx/chat/completions",
++        ]
++        translator.client.close()
++
++
++def test_dsh_worker_applies_parallelism_to_both_pools(tmp_path):
++    from integrations.dsh.worker import settings_for
++
++    options = {
++        "provider": "senx",
++        "model": "shared-model",
++        "concurrency": 6,
++        "qps": 3,
++        "from": "en",
++        "to": "zh-CN",
++        "pages": "1",
++        "dual": True,
++        "mono": True,
++        "glossary": True,
++        "tables": True,
++        "alternating": False,
++        "ignoreCache": False,
++        "ocr": False,
++    }
++    settings = settings_for(options, tmp_path)
++    settings.validate_settings()
++    assert settings.translate_engine_settings.dsh_provider == "senx"
++    assert settings.term_extraction_engine_settings.dsh_provider == "senx"
++    translation = settings.translation
++    assert translation.pool_max_workers == translation.term_pool_max_workers == 6
++    assert translation.qps == translation.term_qps == 3
+diff --git a/tests/test_dsh_downloads.py b/tests/test_dsh_downloads.py
+new file mode 100644
+index 00000000..b59df93c
+--- /dev/null
++++ b/tests/test_dsh_downloads.py
+@@ -0,0 +1,81 @@
++import sys
++import uuid
++from types import SimpleNamespace
++from unittest.mock import Mock
++
++import pytest
++
++
++@pytest.fixture
++def local_export(monkeypatch, tmp_path):
++    monkeypatch.setattr(sys, "argv", ["pytest"])
++    import pdf2zh_next.gui as gui
++
++    monkeypatch.chdir(tmp_path)
++    monkeypatch.setattr(gui, "dsh_enabled", True)
++    monkeypatch.setattr(gui.gr, "Info", Mock())
++    downloads = tmp_path / "下载" / "PDFMathTranslate"
++    monkeypatch.setattr(gui, "_dsh_download_dir", lambda: downloads)
++    session = str(uuid.uuid4())
++    folder = tmp_path / "pdf2zh_files" / session
++    folder.mkdir(parents=True)
++    source = folder / "Paper.zh-CN.dual.pdf"
++    source.write_bytes(b"translated")
++    state = {"session_id": session, "dsh_outputs": {source.name: str(source)}}
++    return gui, state, source, downloads
++
++
++def test_filename_saves_without_overwriting(local_export):
++    gui, state, source, downloads = local_export
++    event = gui.gr.SelectData(None, {"index": 0, "value": source.name})
++    downloads.mkdir(parents=True)
++    (downloads / source.name).write_bytes(b"original")
++    update = gui._dsh_file_selected(state, event)
++    saved = downloads / "Paper.zh-CN.dual_2.pdf"
++    assert update["value"] == str(saved)
++    assert update["visible"] is True
++    assert saved.read_bytes() == source.read_bytes()
++    assert (downloads / source.name).read_bytes() == b"original"
++
++
++@pytest.mark.parametrize(
++    "headers",
++    [{"referer": "http://127.0.0.1:7860/?dsh=1"}, {"user-agent": "Electron/42.0"}],
++)
++def test_sidebar_arrow_uses_session_file_not_client_path(local_export, headers):
++    gui, state, source, downloads = local_export
++    archive = source.parent / "all_translations.zip"
++    archive.write_bytes(b"batch")
++    state["dsh_outputs"][archive.name] = str(archive)
++    event = gui.gr.DownloadData(None, {"path": str(source), "orig_name": archive.name})
++    gui._dsh_file_downloaded(state, event, SimpleNamespace(headers=headers))
++    assert (downloads / archive.name).read_bytes() == archive.read_bytes()
++    assert not (downloads / source.name).exists()
++
++
++def test_regular_browser_uses_native_download_only(local_export):
++    gui, state, source, downloads = local_export
++    event = gui.gr.DownloadData(None, {"path": str(source), "orig_name": source.name})
++    request = SimpleNamespace(headers={"referer": "http://127.0.0.1:7860/"})
++    assert gui._dsh_file_downloaded(state, event, request) == gui.gr.skip()
++    assert not downloads.exists()
++
++
++def test_local_save_refuses_inputs_unrelated_paths_and_symlinks(
++    local_export, monkeypatch
++):
++    gui, state, source, downloads = local_export
++    original = source.parent / "Paper.pdf"
++    original.write_bytes(b"input")
++    link = source.parent / "link.pdf"
++    link.symlink_to(original)
++    state["dsh_outputs"][link.name] = str(link)
++    for name in (original.name, "../Paper.pdf", str(source), link.name, None):
++        with pytest.raises(gui.gr.Error):
++            gui._save_dsh_result(state, name)
++    with pytest.raises(gui.gr.Error):
++        gui._save_dsh_result({**state, "session_id": str(uuid.uuid4())}, source.name)
++    monkeypatch.setattr(gui, "dsh_enabled", False)
++    with pytest.raises(gui.gr.Error):
++        gui._save_dsh_result(state, source.name)
++    assert not downloads.exists()
