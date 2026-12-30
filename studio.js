@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { defaultProvider } from './catalog.js'
 import { Engine, pluginDir } from './engine.js'
+import { executable, stopTree, windows } from './runtime.js'
 import { check, Library, rates, UserError } from './library.js'
 
 const languages = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'it', 'pt', 'ar']
@@ -22,13 +23,14 @@ function settings(input, defaults) {
   return options
 }
 
-function startWorker({ root: project, source, installed }) {
+export function startWorker({ root: project, source, installed }, bridgeEnv, script = join(pluginDir, 'worker.py')) {
   check(installed, 'missing')
-  const python = join(project, '.venv/bin/python')
+  const python = executable(project, 'python')
   const flags = source ? ['-u'] : ['-I', '-u']
-  return spawn(python, [...flags, join(pluginDir, 'worker.py')], {
-    cwd: project, detached: true, stdio: ['pipe', 'ignore', 'ignore', 'pipe'],
-    env: { ...process.env, PYTHONUTF8: '1', PYTHONPATH: project, GRADIO_ANALYTICS_ENABLED: 'False' },
+  return spawn(python, [...flags, '-X', 'utf8', script], {
+    cwd: project, detached: !windows, windowsHide: true,
+    stdio: windows ? ['pipe', 'pipe', 'ignore'] : ['pipe', 'ignore', 'ignore', 'pipe'],
+    env: { ...process.env, ...bridgeEnv, PYTHONUTF8: '1', PYTHONPATH: project, GRADIO_ANALYTICS_ENABLED: 'False' },
   })
 }
 
@@ -41,11 +43,11 @@ export class Studio {
   current = null
   child = null
   serial = Promise.resolve()
-  constructor({ library = new Library(), models, engine = new Engine(library.root), spawnWorker = startWorker } = {}) {
+  constructor({ library = new Library(), models, engine = new Engine(library.root), spawnWorker = startWorker, bridgeEnv } = {}) {
     this.engine = engine
     this.library = library
     this.models = models
-    this.spawnWorker = spawnWorker
+    this.spawnWorker = engine => spawnWorker(engine, bridgeEnv)
   }
 
   idle() {
@@ -71,8 +73,9 @@ export class Studio {
     child.once('error', onExit)
     child.once('exit', onExit)
     child.stdin.on('error', onExit)
-    child.stdio[3].on('error', onExit)
-    const events = createInterface({ input: child.stdio[3] })
+    const channel = child.stdio[3] ?? child.stdout
+    channel.on('error', onExit)
+    const events = createInterface({ input: channel })
     events.on('line', line => {
       if (this.child !== child) return
       try { this.event(JSON.parse(line)) } catch { this.fail('worker') }
@@ -85,10 +88,7 @@ export class Studio {
     this.status = 'stopped'
     this.error = null
     this.revision++
-    // BabelDOC spawns processes. Only signal our own detached process group.
-    if (child?.pid) {
-      try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill() }
-    }
+    return stopTree(child)
   }
   fail(reason) {
     this.stop()
@@ -185,7 +185,7 @@ export class Studio {
       case 'start': this.start(); break
       case 'restart': case 'stop':
         check(!this.current && !lib.next(), 'busy')
-        this.stop()
+        await this.stop()
         if (action === 'restart') this.start()
         break
       case 'enqueue': {
@@ -210,7 +210,7 @@ export class Studio {
         const job = lib.job(id)
         check(['queued', 'running'].includes(job.status))
         lib.finish(id, 'cancelled')
-        if (this.current?.id === id) { this.stop(); this.current = null }
+        if (this.current?.id === id) { this.current = null; await this.stop() }
         this.revision++
         this.pump()
         break
@@ -221,7 +221,7 @@ export class Studio {
   }
   async close() {
     this.closed = true
-    this.stop()
+    await this.stop()
     await this.serial
     await this.engine.cancel()
     this.library.close()

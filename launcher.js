@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { executable, openExplorer, stopTree, windows } from './runtime.js'
 
 async function probe(port) {
   try {
@@ -20,20 +21,21 @@ async function probe(port) {
   }
 }
 
-function start(root, port) {
+function start(root, port, bridgeEnv) {
   if (!root || !(existsSync(join(root, 'pdf2zh_next/main.py')) || existsSync(join(root, '.ready')))) return
-  const executable = join(root, '.venv/bin/pdf2zh_next')
-  if (!existsSync(executable)) return
-  const env = { ...process.env, PYTHONPATH: root, GRADIO_ANALYTICS_ENABLED: 'False' }
+  const cli = executable(root, 'pdf2zh_next')
+  if (!existsSync(cli)) return
+  const env = { ...process.env, ...bridgeEnv, PYTHONUTF8: '1', PYTHONPATH: root, GRADIO_ANALYTICS_ENABLED: 'False' }
   for (const key of ['no_proxy', 'NO_PROXY']) env[key] = `127.0.0.1,localhost,${env[key] ?? ''}`
-  return spawn(executable, [
+  return spawn(cli, [
     '--gui', '--dsh', '--no-browser', '--ui-lang', 'zh', '--server-port', String(port),
     '--enabled-services', 'DSH', '--disable-gui-sensitive-input', '--disable-config-auto-save',
     '--qps', '1', '--pool-max-workers', '1', '--term-qps', '1', '--term-pool-max-workers', '1',
-  ], { cwd: root, env, stdio: 'ignore' })
+  ], { cwd: root, env, windowsHide: true, stdio: 'ignore' })
 }
 
 function defaultBrowser(url) {
+  if (windows) return openExplorer(url)
   return new Promise((resolve, reject) => {
     const opener = spawn('xdg-open', [url], { stdio: 'ignore', detached: true })
     // Some desktops keep xdg-open alive for the whole browser session.
@@ -48,7 +50,7 @@ function defaultBrowser(url) {
   })
 }
 
-export function createLauncher(root, port = 7860, openBrowser = defaultBrowser) {
+export function createLauncher(root, port = 7860, openBrowser = defaultBrowser, bridgeEnv) {
   let child, pending, opening
   let closed = false
 
@@ -57,7 +59,7 @@ export function createLauncher(root, port = 7860, openBrowser = defaultBrowser) 
     if (closed) return 'failed'
     if (status !== 'offline') return status
     if (!child) {
-      child = start(root, port)
+      child = start(root, port, bridgeEnv)
       if (!child) return 'missing'
       child.once('error', () => { child = undefined })
       child.once('close', () => { child = undefined })
@@ -100,7 +102,8 @@ export function createLauncher(root, port = 7860, openBrowser = defaultBrowser) 
           clearTimeout(timeout)
           resolve()
         })
-        owned.kill()
+        if (windows) void stopTree(owned)
+        else owned.kill()
       })
     },
   }

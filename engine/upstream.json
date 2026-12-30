@@ -2,6 +2,7 @@
   "version": "2.10.2",
   "commit": "07022b4d8585330c6b8413dd2cea9d203d1efb36",
   "wheelSha256": "20faba1312a837a3c70f95aec9e148614181917bb739f813b49c9e6590893376",
-  "patchSha256": "252acb88ec251a3806e59204b9bffc1ef7f0e40a909edf04153e7e4e1637f958",
-  "revision": 1
+  "patchSha256": "5ae7235f7fd5fc03dd20a09d08858cd84eec4726e63affb6f0dc9cf9bf02724c",
+  "revision": 2,
+  "compatibleLinuxRevision": 1
 }

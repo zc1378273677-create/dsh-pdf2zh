@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { Engine } from './engine.js'
+import { executable, windows } from './runtime.js'
 import { Library } from './library.js'
 import { Studio } from './studio.js'
 
@@ -28,8 +29,8 @@ async function fixture(t) {
 
 test('only an existing patched source checkout may supply the parent venv', async t => {
   const { dir, engine, call } = await fixture(t)
-  await mkdir(join(dir, '.venv/bin'), { recursive: true })
-  await writeFile(join(dir, '.venv/bin/python'), '')
+  await mkdir(dirname(executable(dir, 'python')), { recursive: true })
+  await writeFile(executable(dir, 'python'), '')
   const source = () => new Engine(join(dir, 'data'), join(dir, 'integrations/dsh'))
   assert.equal(source().installed, false)
   await mkdir(join(dir, 'pdf2zh_next/translator/translator_impl'), { recursive: true })
@@ -47,7 +48,7 @@ test('only an existing patched source checkout may supply the parent venv', asyn
   assert.equal(engine.pending, undefined)
 })
 
-test('setup requires an explicit request, retries safely and ignores client paths', async t => {
+test('setup requires an explicit request, retries safely and ignores client paths', { skip: windows }, async t => {
   const { dir, engine, call, stub } = await fixture(t)
   await call('install')
   await engine.pending
@@ -80,7 +81,7 @@ test('setup requires an explicit request, retries safely and ignores client path
   assert.equal(result.status, 'stopped')
 })
 
-test('setup keeps the library responsive and can be cancelled without starting a worker', async t => {
+test('setup keeps the library responsive and can be cancelled without starting a worker', { skip: windows }, async t => {
   const { call, engine, stub } = await fixture(t)
   await stub('python3.12', 'echo packages\nexec /bin/sleep 30')
   await call('install')
@@ -91,4 +92,24 @@ test('setup keeps the library responsive and can be cancelled without starting a
   await call('cancelInstall')
   assert.deepEqual(engine.status, { ready: false, stage: null, error: null })
   assert.equal(engine.child, null)
+})
+
+test('only a complete, marked venv counts as installed on this host', async t => {
+  const { engine } = await fixture(t)
+  await mkdir(dirname(executable(engine.root, 'python')), { recursive: true })
+  await writeFile(executable(engine.root, 'python'), '')
+  await writeFile(executable(engine.root, 'pdf2zh_next'), '')
+  assert(!engine.installed)
+  await writeFile(join(engine.root, '.ready'), '')
+  assert(engine.installed)
+})
+
+test('a previous compatible Linux environment is reused only on Linux', async t => {
+  const { dir, engine } = await fixture(t)
+  const pin = JSON.parse(await readFile(new URL('./engine/upstream.json', import.meta.url)))
+  const data = join(dir, 'data')
+  const prior = join(data, `engine-${pin.version}-${pin.compatibleLinuxRevision ?? 0}`)
+  await mkdir(join(prior, '.venv/bin'), { recursive: true })
+  for (const file of ['.venv/bin/python', '.venv/bin/pdf2zh_next', '.ready']) await writeFile(join(prior, file), '')
+  assert.equal(new Engine(data).root, !windows && pin.compatibleLinuxRevision ? prior : engine.root)
 })

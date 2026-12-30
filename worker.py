@@ -6,6 +6,15 @@ import os
 import sys
 from pathlib import Path
 
+# A Windows venv launcher does not reliably inherit fd 3. Reserve the stdout
+# pipe before any library can log, including from native code. Spawned Python
+# multiprocessing children must not acquire a protocol writer of their own.
+if __name__ == "__main__" and sys.platform == "win32":
+    channel_fd = os.dup(1)
+    os.dup2(2, 1)
+else:
+    channel_fd = 3
+
 import pymupdf
 from babeldoc.assets.assets import warmup
 from pdf2zh_next.config.model import SettingsModel
@@ -109,14 +118,14 @@ async def translate(job, emit):
 
 def main():
     # Dedicated protocol descriptor: library logging on stdout cannot corrupt it.
-    with os.fdopen(3, "w", encoding="utf-8", buffering=1) as channel:
+    with os.fdopen(channel_fd, "w", encoding="utf-8", buffering=1) as channel:
 
         def emit(data):
             print(json.dumps(data), file=channel, flush=True)
 
         warmup()
         emit({"type": "ready"})
-        for line in sys.stdin:
+        for line in sys.stdin.buffer:
             job = json.loads(line)
             try:
                 result = asyncio.run(translate(job, emit))

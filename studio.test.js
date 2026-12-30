@@ -210,3 +210,14 @@ test('explicit provider, concurrency and QPS are validated and pinned per job', 
   assert.equal(override.qps, 2)
   assert.deepEqual((await call('status')).defaultRates, { concurrency:1, qps:0 })
 })
+
+test('export keeps non-ASCII names and avoids Windows devices and paths', async t => {
+  const { call, upload, root } = await fixture(t)
+  const { id } = await upload('unicode', '目录/论文 版本.pdf')
+  const save = () => call('export', { id, kind: 'original' })
+  assert.equal(await save(), join(root, 'downloads/论文 版本.pdf'))
+  if (process.platform === 'win32') {
+    await call('rename', { id, name: '..\\COM1.en.pdf' })
+    assert.equal(await save(), join(root, 'downloads/_COM1.en.pdf'))
+  }
+})

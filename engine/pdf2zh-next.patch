@@ -403,10 +403,14 @@ index 5cf65db2..6ac2cef9 100644
  
 diff --git a/pdf2zh_next/translator/translator_impl/dsh.py b/pdf2zh_next/translator/translator_impl/dsh.py
 new file mode 100644
-index 00000000..01bd9cc2
+index 00000000..0fe7faad
 --- /dev/null
 +++ b/pdf2zh_next/translator/translator_impl/dsh.py
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,137 @@
++import http.client
++import io
++import os
++import re
 +from pathlib import Path
 +from urllib.parse import quote
 +
@@ -419,20 +423,90 @@ index 00000000..01bd9cc2
 +from pdf2zh_next.translator.translator_impl.openai import OpenAITranslator
 +
 +
++WINDOWS = os.name == "nt"
++
++
++class _PipeSocket:
++    """The two stream operations needed by http.client for one HTTP exchange."""
++
++    def __init__(self, pipe):
++        self.pipe = pipe
++
++    def sendall(self, data):
++        remaining = memoryview(data)
++        while remaining:
++            size = self.pipe.write(remaining)
++            if not size:
++                raise BrokenPipeError("DSH pipe closed")
++            remaining = remaining[size:]
++
++    def makefile(self, mode):
++        return io.BufferedReader(self.pipe)
++
++    def close(self):
++        # The transport owns the pipe until the response body has been read.
++        pass
++
++
++class _PipeTransport(httpx.BaseTransport):
++    """HTTP over a local Windows named pipe. No DNS, TCP, proxies or redirects."""
++
++    def __init__(self):
++        name = os.environ.get("PDF2ZH_DSH_PIPE", "")
++        self.token = os.environ.get("PDF2ZH_DSH_TOKEN", "")
++        if not re.fullmatch("[0-9a-f]{32}", name) or not re.fullmatch(
++            "[0-9a-f]{64}", self.token
++        ):
++            raise TranslateEngineSettingError("Launch from the dsh-pdf2zh panel.")
++        self.path = rf"\\.\pipe\dsh-pdf2zh-{name}"
++
++    def handle_request(self, request):
++        # One pipe instance per request: concurrent translations never share
++        # framing state. Never allow HTTPConnection to open a network socket.
++        conn = http.client.HTTPConnection("localhost")
++        conn.auto_open = False
++        try:
++            with open(self.path, "r+b", buffering=0) as pipe:
++                conn.sock = _PipeSocket(pipe)
++                conn.request(
++                    request.method,
++                    request.url.raw_path.decode("ascii"),
++                    body=request.content,
++                    headers={
++                        "Connection": "close",
++                        "Content-Type": "application/json",
++                        "Authorization": f"Bearer {self.token}",
++                    },
++                )
++                with conn.getresponse() as response:
++                    return httpx.Response(
++                        response.status,
++                        headers={"Content-Type": "application/json"},
++                        content=response.read(),
++                    )
++        except (OSError, http.client.HTTPException) as exc:
++            raise httpx.ConnectError("DSH pipe unavailable", request=request) from exc
++
++
++def _transport():
++    if WINDOWS:
++        return _PipeTransport()
++    socket = Path.home() / ".cache" / "pdf2zh-dsh" / "chat.sock"
++    if not socket.is_socket():
++        raise TranslateEngineSettingError(
++            "Start DSH with the dsh-pdf2zh plugin enabled (see integrations/dsh)."
++        )
++    return httpx.HTTPTransport(uds=str(socket))
++
++
 +class DSHTranslator(OpenAITranslator):
-+    """Reuse the OpenAI-compatible translator over the local DSH socket only."""
++    """Reuse the OpenAI-compatible translator over local DSH IPC only."""
 +
 +    name = "dsh"
 +
 +    def __init__(self, settings: SettingsModel, rate_limiter: BaseRateLimiter):
-+        socket = Path.home() / ".cache" / "pdf2zh-dsh" / "chat.sock"
-+        if not socket.is_socket():
-+            raise TranslateEngineSettingError(
-+                "Start DSH with the dsh-pdf2zh plugin enabled (see integrations/dsh)."
-+            )
-+
-+        # The SDK requires a key and a URL. Neither is a credential or network
-+        # destination: the Unix socket and its directory permissions control access.
++        # The SDK key is a placeholder. Only the local transport can talk to DSH.
++        transport = _transport()
 +        provider = settings.translate_engine_settings.dsh_provider
 +        base_url = "http://localhost/v1"
 +        if provider != "openai-codex":
@@ -441,7 +515,7 @@ index 00000000..01bd9cc2
 +            api_key="local-dsh",
 +            base_url=base_url,
 +            http_client=httpx.Client(
-+                transport=httpx.HTTPTransport(uds=str(socket)), trust_env=False
++                transport=transport, trust_env=False, follow_redirects=False
 +            ),
 +            timeout=190,
 +            max_retries=0,  # DSH manages provider retries.
@@ -490,11 +564,12 @@ index cb76168f..f60b5b5d 100644
              timeout=float(self.timeout) if self.timeout else openai.NOT_GIVEN,
 diff --git a/tests/test_dsh.py b/tests/test_dsh.py
 new file mode 100644
-index 00000000..064de3e1
+index 00000000..4767e547
 --- /dev/null
 +++ b/tests/test_dsh.py
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,208 @@
 +import asyncio
++import io
 +import json
 +import sys
 +from pathlib import Path
@@ -506,6 +581,7 @@ index 00000000..064de3e1
 +from pdf2zh_next.config.cli_env_model import CLIEnvSettingsModel
 +from pdf2zh_next.config.translate_engine_model import DSHSettings
 +from pdf2zh_next.config.translate_engine_model import TranslateEngineSettingError
++from pdf2zh_next.translator.translator_impl import dsh
 +from pdf2zh_next.translator.translator_impl.dsh import DSHTranslator
 +from pdf2zh_next.translator.utils import get_translator
 +
@@ -524,12 +600,14 @@ index 00000000..064de3e1
 +
 +
 +def test_dsh_missing_socket_never_falls_back_to_openai(tmp_path, monkeypatch):
++    monkeypatch.setattr(dsh, "WINDOWS", False)
 +    monkeypatch.setattr(Path, "home", lambda: tmp_path)
 +    with pytest.raises(TranslateEngineSettingError, match="dsh-pdf2zh"):
 +        get_translator(CLIEnvSettingsModel(dsh=True).to_settings_model())
 +
 +
 +def test_dsh_uses_local_transport_and_real_model_id(tmp_path, monkeypatch):
++    monkeypatch.setattr(dsh, "WINDOWS", False)
 +    monkeypatch.setattr(Path, "home", lambda: tmp_path)
 +    monkeypatch.setattr(Path, "is_socket", lambda _path: True)
 +    monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-used")
@@ -617,6 +695,7 @@ index 00000000..064de3e1
 +
 +
 +def test_dsh_provider_routes_and_cache_keys(tmp_path, monkeypatch):
++    monkeypatch.setattr(dsh, "WINDOWS", False)
 +    monkeypatch.setattr(Path, "home", lambda: tmp_path)
 +    monkeypatch.setattr(Path, "is_socket", lambda _path: True)
 +    routes = []
@@ -669,6 +748,34 @@ index 00000000..064de3e1
 +    translation = settings.translation
 +    assert translation.pool_max_workers == translation.term_pool_max_workers == 6
 +    assert translation.qps == translation.term_qps == 3
++
++
++def test_windows_transport_uses_only_session_pipe(monkeypatch):
++    monkeypatch.setattr(dsh, "WINDOWS", True)
++    monkeypatch.setenv("PDF2ZH_DSH_PIPE", "a" * 32)
++    monkeypatch.delenv("PDF2ZH_DSH_TOKEN", raising=False)
++    with pytest.raises(TranslateEngineSettingError):
++        dsh._transport()
++    monkeypatch.setenv("PDF2ZH_DSH_TOKEN", "b" * 64)
++    sent = bytearray()
++
++    class Pipe(io.BytesIO):
++        def write(self, data):
++            sent.extend(data)
++            return len(data)
++
++    pipe = Pipe(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
++    with patch("builtins.open", return_value=pipe) as opened:
++        response = dsh._transport().handle_request(
++            httpx.Request("POST", "http://localhost/v1/chat/completions", json={})
++        )
++    opened.assert_called_once_with(r"\\.\pipe\dsh-pdf2zh-" + "a" * 32, "r+b", buffering=0)
++    assert response.status_code == 200 and response.json() == {}
++    assert b"POST /v1/chat/completions HTTP/1.1" in sent
++    assert b"Authorization: Bearer " + b"b" * 64 in sent
++    monkeypatch.setenv("PDF2ZH_DSH_PIPE", r"\\server\pipe\not-local")
++    with pytest.raises(TranslateEngineSettingError):
++        dsh._transport()
 diff --git a/tests/test_dsh_downloads.py b/tests/test_dsh_downloads.py
 new file mode 100644
 index 00000000..b59df93c

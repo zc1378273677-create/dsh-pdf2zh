@@ -1,6 +1,6 @@
 {
   "name": "dsh-pdf2zh",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Local PDF translation workbench, library and task queue for DSH",
   "repository": {
     "type": "git",
@@ -21,6 +21,7 @@
     "launcher.js",
     "library.js",
     "studio.js",
+    "runtime.js",
     "engine.js",
     "engine/install.py",
     "engine/constraints.txt",
@@ -46,7 +47,8 @@
     "bundle": {
       "patch": "./cordis.patch.yml",
       "platforms": [
-        "linux"
+        "linux",
+        "win32"
       ]
     },
     "client": {

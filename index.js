@@ -1,12 +1,13 @@
-// DSH host plugin. Only the current Unix user can reach this socket; no TCP
-// listener, agent session, tools or access to the host's OAuth credentials.
-import { randomUUID } from 'node:crypto'
+// DSH host plugin. Local Unix socket or session-authenticated Windows named
+// pipe; no TCP listener, agent session, tools or access to OAuth credentials.
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { chmod, lstat, mkdir, unlink } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createConnection } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { defaultProvider, providerModels } from './catalog.js'
+import { windows } from './runtime.js'
 
 const maxBytes = 1024 * 1024
 
@@ -85,13 +86,20 @@ async function translate(llm, provider, { model, text }, signal) {
   }
 }
 
-function handler(llm) {
+function handler(llm, token) {
+  const expected = token && Buffer.from(`Bearer ${token}`)
   return async (req, res) => {
     const controller = new AbortController()
     res.on('close', () => controller.abort())
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)])
     res.setHeader('Content-Type', 'application/json')
     try {
+      if (expected) {
+        const auth = Buffer.from(req.headers.authorization ?? '')
+        if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) {
+          throw new BridgeError(401, 'Missing or invalid local session')
+        }
+      }
       // The optional route is an opaque DSH catalog key, never a network URL.
       const route = req.url.match(/^\/v1\/(?:providers\/([^/]+)\/)?(models|chat\/completions)$/)
       if (!route) throw new BridgeError(404, 'Unknown PDF translation endpoint')
@@ -134,7 +142,7 @@ async function removeStaleSocket(path) {
   if (code === 'ECONNREFUSED') await unlink(path)
 }
 
-export async function startBridge(llm, directory = join(homedir(), '.cache', 'pdf2zh-dsh')) {
+async function unixSocket(directory) {
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const stat = await lstat(directory)
   if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o077)) {
@@ -142,39 +150,51 @@ export async function startBridge(llm, directory = join(homedir(), '.cache', 'pd
   }
   const path = join(directory, 'chat.sock')
   await removeStaleSocket(path)
-  const server = createServer(handler(llm))
+  return path
+}
+
+export async function startBridge(llm, directory = join(homedir(), '.cache', 'pdf2zh-dsh')) {
+  // Pipe names are discoverable. The independent capability goes only to the
+  // worker and optional WebUI, not process.env, argv, the panel or the disk.
+  const env = windows ? {
+    PDF2ZH_DSH_PIPE: randomBytes(16).toString('hex'),
+    PDF2ZH_DSH_TOKEN: randomBytes(32).toString('hex'),
+  } : {}
+  const socketPath = windows ? `\\\\.\\pipe\\dsh-pdf2zh-${env.PDF2ZH_DSH_PIPE}` : await unixSocket(directory)
+  const server = createServer(handler(llm, env.PDF2ZH_DSH_TOKEN))
   await new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.listen(path, resolve)
+    server.listen(socketPath, resolve)
   })
   const close = () => {
     server.close()
     server.closeAllConnections()
   }
   try {
-    await chmod(path, 0o600)
+    if (!windows) await chmod(socketPath, 0o600)
   } catch (error) {
     close()
     throw error
   }
-  return close
+  return { close, socketPath, env }
 }
 
 export const name = 'dsh-pdf2zh'
 export function apply(ctx) {
   // The optional integration must not prevent a profile without an LLM from booting.
   ctx.inject(['llm'], async scoped => {
+    let bridge
     try {
-      const close = await startBridge(scoped.llm)
-      scoped.effect(() => close)
+      bridge = await startBridge(scoped.llm)
+      scoped.effect(() => bridge.close)
     } catch (error) {
       scoped.logger(name).warn(`PDF translation socket unavailable: ${error.code ?? error.message}`)
       return
     }
     // A missing desktop API must not take down the CLI translation bridge.
     try {
-      const { PdfWebUI } = await import('./service.js')
-      await scoped.plugin(PdfWebUI)
+      const { panelFor } = await import('./service.js')
+      await scoped.plugin(panelFor(bridge.env))
     } catch (error) {
       scoped.logger(name).warn(`PDF translation panel unavailable: ${error.code ?? error.message}`)
     }

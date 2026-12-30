@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
+import { dataDir, openExplorer, windows } from './runtime.js'
 
 const exec = promisify(execFile)
 const maxSize = 100 * 1024 * 1024
@@ -32,10 +33,13 @@ function filename(name) {
     if (Buffer.byteLength(title + char) > 200) break
     title += char
   }
+  // Windows reserves device names even with extensions (e.g. CON.en.pdf).
+  if (windows && /^(?:con|prn|aux|nul|conin\$|conout\$|(?:lpt|com)[0-9¹²³]) *(?:\.|$)/iu.test(title)) title = '_' + title
   return (title || 'Document') + '.pdf'
 }
 
 async function downloads() {
+  if (windows) return join(homedir(), 'Downloads', 'PDFMathTranslate')
   const { stdout } = await exec('xdg-user-dir', ['DOWNLOAD'], { timeout: 2000 }).catch(() => ({ stdout: '' }))
   const parent = stdout.trim().startsWith('/') ? stdout.trim() : join(homedir(), 'Downloads')
   return join(parent, 'PDFMathTranslate')
@@ -46,12 +50,14 @@ async function downloads() {
 export class Library {
   uploads = new Map()
   covers = Promise.resolve()
-  constructor(root = join(homedir(), '.local/share/dsh-pdf2zh'), downloadDir = downloads) {
+  constructor(root = dataDir, downloadDir = downloads) {
     this.root = root
     this.downloadDir = downloadDir
     mkdirSync(root, { recursive: true, mode: 0o700 })
     const stat = lstatSync(root)
-    check(stat.isDirectory() && stat.uid === process.getuid() && !(stat.mode & 0o077), 'permissions')
+    // LocalAppData inherits the Windows user profile ACL; reject junctions
+    // and symlinks instead of treating Windows mode bits as Unix permissions.
+    check(stat.isDirectory() && (windows || (stat.uid === process.getuid() && !(stat.mode & 0o077))), 'permissions')
     this.db = new DatabaseSync(join(root, 'library.db'))
     this.db.exec(`
       PRAGMA foreign_keys = ON;
@@ -228,7 +234,7 @@ export class Library {
       image = await readFile(dest)
     } else {
       // Optional Poppler helper: browsing the library never starts Python.
-      const { stdout } = await exec('pdftoppm', ['-singlefile', '-scale-to', '260', '-jpeg', this.original(doc.id)], { encoding: 'buffer', timeout: 6000, maxBuffer: 200_000 })
+      const { stdout } = await exec('pdftoppm', ['-singlefile', '-scale-to', '260', '-jpeg', this.original(doc.id)], { encoding: 'buffer', windowsHide: true, timeout: 6000, maxBuffer: 200_000 })
       check(stdout.length > 0 && stdout.length <= 200_000)
       image = stdout
       await writeFile(dest, image, { mode: 0o600, flag: 'wx' }).catch(() => {})
@@ -253,7 +259,7 @@ export class Library {
       const path = join(dir, n === 1 ? name : name.replace(/\.[^.]+$/, `_${n}$&`))
       try {
         await copyFile(source, path, constants.COPYFILE_EXCL)
-        await chmod(path, 0o600)
+        if (!windows) await chmod(path, 0o600)
         return path
       } catch (e) { if (e.code !== 'EEXIST') throw e }
     }
@@ -263,6 +269,7 @@ export class Library {
   async openFolder(id) {
     const dir = id ? this.folder(this.doc(id).id) : await this.downloadDir()
     check((await lstat(dir)).isDirectory())
+    if (windows) return openExplorer(dir)
     await exec('xdg-open', [dir], { timeout: 6000 })
   }
 

@@ -81,6 +81,10 @@ def export(directory, old):
     patch_hash = hashlib.sha256(patch).hexdigest()
     revision = old['revision'] + int(old['patchSha256'] != patch_hash) if same else 1
     pin = dict(version=version, commit=commit, wheelSha256=digest, patchSha256=patch_hash, revision=revision)
+    # An explicitly reviewed Linux compatibility exception never propagates to
+    # another patch or upstream version, even when the wheel stays identical.
+    if same and revision == old['revision'] and 'compatibleLinuxRevision' in old:
+        pin['compatibleLinuxRevision'] = old['compatibleLinuxRevision']
     if pin != old or patch != PATCH.read_bytes():
         PATCH.write_bytes(patch)
         LOCK.write_text(json.dumps(pin, indent=2) + '\n')
