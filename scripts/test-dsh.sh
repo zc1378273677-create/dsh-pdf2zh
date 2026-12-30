@@ -5,10 +5,12 @@ set -euo pipefail
 archive=$(realpath "$1")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cd "$work"
-npm install --ignore-scripts --no-audit --no-fund --no-package-lock --prefix "$work" \
-  @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.7.0
-export PATH="$work/node_modules/.bin:$PATH" DSH_TELEMETRY_DISABLED=1
+if [[ $# == 1 ]]; then
+  npm install --ignore-scripts --no-audit --no-fund --no-package-lock --prefix "$work" \
+    @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.7.0
+fi
+cd "${2:-$work}"
+export PATH="$PWD/node_modules/.bin:$PATH" DSH_TELEMETRY_DISABLED=1
 if [[ ${OS:-} == Windows_NT ]]; then
   export DSH_HOME="$(cygpath -w "$work/profile")"
 else

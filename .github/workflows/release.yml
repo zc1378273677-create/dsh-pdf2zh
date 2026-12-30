@@ -77,16 +77,6 @@ jobs:
             exit 1
           fi
           tail -n 8 host.log
-      - name: Install the archive into an isolated Windows DSH profile
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          if ! bash scripts/test-dsh.sh dist/*.tgz >dsh.log 2>&1; then
-            tail -n 30 dsh.log
-            tail -10 dsh.log | cut -c1-220 | sed 's/^/::error title=DSH profile::/'
-            exit 1
-          fi
-          tail -n 1 dsh.log
       - name: Test the installer, adapter and worker from the archive
         shell: bash
         run: |
@@ -99,8 +89,48 @@ jobs:
           fi
           tail -n 3 adapter.log
 
+  # Install the reference host in parallel with the Python matrix. Keep its
+  # dependency download separate from the plugin compatibility test.
+  windows-dsh:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: plugin
+          path: dist
+      - name: Prepare DSH 0.3.0-rc.4 and pnpm
+        shell: bash
+        run: |
+          mkdir reference
+          if ! npm install --prefix ./reference --ignore-scripts --no-audit --no-fund --no-package-lock \
+            --fetch-retries=1 --fetch-timeout=45000 @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.7.0 >npm.log 2>&1; then
+            tail -n 30 npm.log
+            grep -i 'npm error' npm.log | head -8 | cut -c1-220 | sed 's/^/::error title=DSH dependencies::/' || true
+            exit 1
+          fi
+      - name: Add the archive to an isolated DSH web profile
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          if ! bash scripts/test-dsh.sh dist/*.tgz ./reference >dsh.log 2>&1; then
+            tail -n 30 dsh.log
+            tail -10 dsh.log | cut -c1-220 | sed 's/^/::error title=DSH profile::/'
+            exit 1
+          fi
+          tail -n 1 dsh.log
+
   publish:
-    needs: test
+    needs: [test, windows-dsh]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
