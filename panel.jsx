@@ -259,14 +259,13 @@ function apply(ctx) {
     const steps = {
       python: t('正在查找 Python…', 'Looking for Python…'),
       directory: t('正在准备安装目录…', 'Preparing the installation directory…'),
-      git: t('正在检查 Git…', 'Checking Git…'),
+      bundle: t('正在校验内置引擎包…', 'Checking the bundled engine…'),
       venv: t('正在创建独立 Python 环境…', 'Creating a private Python environment…'),
       packages: t('正在准备 PDFMathTranslate 和依赖…', 'Preparing PDFMathTranslate and dependencies…'),
       resolve: t('正在解析依赖', 'Resolving dependencies'),
       download: t('正在下载', 'Downloading'),
       cached: t('正在读取缓存', 'Using cached package'),
       install: t('正在安装 PDFMathTranslate 和依赖', 'Installing PDFMathTranslate and dependencies'),
-      patch: t('正在应用 DSH 补丁…', 'Applying the DSH adapter…'),
       verify: t('正在验证翻译引擎…', 'Verifying the engine…'),
     }
     const title = steps[phase] || steps[stage]
@@ -285,7 +284,7 @@ function apply(ctx) {
     const failures = {
       python: t('未找到兼容的 Python，请安装 Python 3.10–3.13 并重启 DSH。', 'Install Python 3.10–3.13 and restart DSH.'),
       directory: t('请检查安装目录权限，并确保没有其他安装正在运行。', 'Check directory permissions and make sure no other install is running.'),
-      git: t('未找到 Git，请安装 Git 并重启 DSH。', 'Install Git and restart DSH.'),
+      bundle: t('内置引擎包缺失或损坏，请从发布页重新安装插件。切换下载源无法修复此问题。', 'The bundled engine is missing or damaged. Reinstall the plugin from Releases. Changing the package index will not fix this.'),
       venv: t('无法创建独立环境。请检查磁盘空间，或修复 Python 的 venv 和 ensurepip（含 pip 安装包）。', 'Check free space or repair Python’s venv and ensurepip, including its bundled pip wheel.'),
       pythonSsl: t('Python 无法加载 SSL，请修复 Python 或安装完整的 Python 3.12。', 'Python cannot load SSL. Repair Python or install a complete Python 3.12.'),
       pythonSqlite: t('Python 缺少可用的 SQLite，请修复 Python 或安装完整的 Python 3.12。', 'Python cannot load SQLite. Repair Python or install Python 3.12.'),
@@ -297,7 +296,6 @@ function apply(ctx) {
       disk: t('磁盘空间不足，请清理空间后重试。', 'Not enough disk space. Free some space and retry.'),
       permissions: t('无法写入安装目录或缓存，请检查文件夹权限。', 'Cannot write to the installation directory or cache. Check permissions.'),
       packages: t('请检查网络和磁盘空间，或切换下载源后重试。若缺少预编译包，请改用 Python 3.12。', 'Check your connection and free space, or try another package index. Use Python 3.12 if wheels are unavailable.'),
-      patch: t('DSH 补丁应用失败，请检查 Git 和插件版本。', 'Could not apply the adapter. Check Git and the plugin version.'),
       verify: t('引擎验证失败，请检查 Python 依赖后重试。', 'Engine verification failed. Check Python dependencies and retry.'),
     }
     return <div className="pz-msg pz-row pz-wrap pz-engine">
@@ -310,7 +308,7 @@ function apply(ctx) {
           <small>{detail}</small>
         </> : <>
           <strong>{error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating')}</strong>
-          <small>{t('需要 Git 和 Python 3.10–3.13。Windows 优先检测 DSH 自带的 Python。依赖安装到独立环境。', 'Requires Git and Python 3.10–3.13. Windows checks DSH’s Python first. Dependencies use a private environment.')}</small>
+          <small>{t('已内置引擎包，无需 Git。需要 Python 3.10–3.13，Windows 优先使用 DSH 自带的 Python。其余依赖将联网下载到独立环境。', 'Engine bundled. No Git required. Requires Python 3.10–3.13. Windows checks DSH’s Python first. Additional dependencies are downloaded into a private environment.')}</small>
         </>}
         {error && <small className="pz-warn">{failures[error] || problem('operation')}</small>}
       </div>

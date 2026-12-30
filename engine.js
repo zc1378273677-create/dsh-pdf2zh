@@ -21,7 +21,7 @@ export function interpreterCandidates(win = windows, env = process.env) {
     ...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
 }
 const issues = new Set(['pythonSsl', 'pythonSqlite', 'venv', 'timeout', 'forbidden', 'certificate', 'network', 'wheel', 'disk', 'permissions'])
-const stages = new Set(['directory', 'git', 'venv', 'packages', 'patch', 'verify'])
+const stages = new Set(['directory', 'bundle', 'venv', 'packages', 'verify'])
 const packageIndexes = new Map([
   ['pypi', 'https://pypi.org/simple/'],
   ['tuna', 'https://pypi.tuna.tsinghua.edu.cn/simple/'],

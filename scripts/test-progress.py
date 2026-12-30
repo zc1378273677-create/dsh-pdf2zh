@@ -1,6 +1,7 @@
 """Exercise the packaged installer protocol without fetching packages."""
 
 from contextlib import redirect_stderr, redirect_stdout
+import hashlib
 import io
 import json
 import os
@@ -30,6 +31,27 @@ class ProgressTests(unittest.TestCase):
 
     def events(self):
         return [json.loads(s) for s in self.output.getvalue().splitlines() if s != "packages"]
+
+    def test_bundled_wheel_requires_pinned_name_and_matching_digest(self):
+        read = installer['verified_wheel']
+        filename = installer['BUNDLED_WHEEL']
+        manifest = self.root / 'SHA256SUMS'
+        wheel = self.root / filename
+        payload = b'local wheel'
+        digest = hashlib.sha256(payload).hexdigest()
+        with redirect_stdout(self.output):
+            with self.assertRaises(SystemExit):
+                read(self.root)
+            wheel.write_bytes(payload)
+            manifest.write_text(f'{digest}  other.whl\n')
+            with self.assertRaises(SystemExit):
+                read(self.root)
+            manifest.write_text(f'{digest}  {filename}\n')
+            self.assertEqual(read(self.root), payload)
+            wheel.write_bytes(b'corrupt')
+            with self.assertRaises(SystemExit):
+                read(self.root)
+        self.assertEqual(self.output.getvalue().splitlines(), ['bundle'] * 4)
 
     def test_broken_runtime(self):
         with patch('builtins.__import__', side_effect=ImportError('DLL load failed')):

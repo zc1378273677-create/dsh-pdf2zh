@@ -53,6 +53,10 @@ test('setup requires an explicit request, retries safely and ignores client path
   await call('install')
   await engine.pending
   assert.equal(engine.status.error, 'python')
+  await stub('python3.12', 'echo bundle\nexit 1')
+  await call('install')
+  await engine.pending
+  assert.equal(engine.status.error, 'bundle')
   await stub('python3.12', 'exit 78')
   await stub('python3.11', `
     /bin/mkdir -p "$3/.venv/bin"

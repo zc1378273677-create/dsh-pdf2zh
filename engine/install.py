@@ -16,8 +16,7 @@ from threading import Thread
 WINDOWS = os.name == "nt"
 ENGINE = Path(__file__).resolve().parent
 PIN = json.loads((ENGINE / "upstream.json").read_text())
-VERSION = PIN["version"]
-PATCH = ENGINE / "pdf2zh-next.patch"
+BUNDLED_WHEEL = f"pdf2zh_next-{PIN['version']}-{PIN['revision']}dsh-py3-none-any.whl"
 
 
 def stage(name):
@@ -111,9 +110,7 @@ def run_pip(command, root, env, purelib):
     ) as proc:
         for raw in proc.stdout:
             # pip hides index HTTP status codes at normal verbosity. Consume
-            # the verbose probe locally, never log its URLs or credentials.
-            if "-vv" not in command:
-                sys.stderr.write(raw)
+            # the verbose log locally, never expose URLs or credentials.
             issue = failure_reason(raw)
             if issue and (not reason or issue not in ("wheel", "network")):
                 reason = issue
@@ -187,16 +184,20 @@ def lock_installation(lock):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
-def install(root):
-    stage("patch")
-    if hashlib.sha256(PATCH.read_bytes()).hexdigest() != PIN["patchSha256"]:
-        sys.exit("Unexpected adapter checksum")
-    stage("git")
-    if not shutil.which("git"):
-        sys.exit("Git is required to apply the bundled adapter.")
-    stage("venv")
-    check_interpreter()
+def verified_wheel(directory):
+    # Never use a filename or a URL supplied by the checksum manifest.
+    stage("bundle")
+    try:
+        wheel = (directory / BUNDLED_WHEEL).read_bytes()
+        expected = (directory / "SHA256SUMS").read_text(encoding="ascii").strip()
+    except (FileNotFoundError, UnicodeError):
+        sys.exit("Missing or invalid engine bundle")
+    if expected != f"{hashlib.sha256(wheel).hexdigest()}  {BUNDLED_WHEEL}":
+        sys.exit("Unexpected bundled wheel checksum")
+    return wheel
 
+
+def install(root):
     # Keep the venv at its final path: console scripts have absolute shebangs.
     # Only the plugin's own, incomplete venv may be replaced on retry.
     venv = root / ".venv"
@@ -207,6 +208,10 @@ def install(root):
     ready = root / ".ready"
     if ready.is_file() and python.is_file() and cli.is_file():
         return
+    # Validate before replacing a failed install or downloading dependencies.
+    payload = verified_wheel(ENGINE / "bundle")
+    stage("venv")
+    check_interpreter()
     ready.unlink(missing_ok=True)
     owner = root / ".dsh-pdf2zh"
     if venv.exists():
@@ -215,21 +220,18 @@ def install(root):
         shutil.rmtree(venv)
     owner.touch()
 
-    # Do not let a parent virtualenv, pip target or Git worktree redirect writes.
+    # Do not let a parent virtualenv or pip target redirect writes.
     env = {
         k: v for k, v in os.environ.items()
-        if not k.startswith(("PIP_", "GIT_", "PYTHON"))
+        if not k.startswith(("PIP_", "PYTHON"))
     }
     env.update(
         PIP_CONFIG_FILE=os.devnull, VIRTUAL_ENV=str(venv),
-        GIT_CEILING_DIRECTORIES=str(root), GRADIO_ANALYTICS_ENABLED="False",
+        GRADIO_ANALYTICS_ENABLED="False",
     )
     for key in ("PIP_INDEX_URL", "PIP_CERT", "PIP_PROXY"):
         if key in os.environ:
             env[key] = os.environ[key]
-
-    def run(*args, cwd=root):
-        subprocess.run(args, cwd=cwd, env=env, check=True, stdout=sys.stderr)
 
     # A partial ensurepip installation can import but lack the bundled wheel.
     # Try another Python only for bootstrap failures, never after pip starts.
@@ -260,28 +262,22 @@ def install(root):
     stage("packages")
     options = ["--progress-bar", progress_bar(help_result.stdout), "--only-binary=:all:"]
     with tempfile.TemporaryDirectory(dir=venv) as temp:
+        # Install the exact bytes checked above, not a second read of the plugin.
+        wheel = Path(temp) / BUNDLED_WHEEL
+        wheel.write_bytes(payload)
         run_pip(
-            [*pip, "-vv", "download", *options, "--no-deps", "-d", temp, f"pdf2zh-next=={VERSION}"],
-            root, env, purelib,
-        )
-        wheel = Path(temp) / f"pdf2zh_next-{VERSION}-py3-none-any.whl"
-        if hashlib.sha256(wheel.read_bytes()).hexdigest() != PIN["wheelSha256"]:
-            sys.exit("Unexpected pdf2zh-next wheel checksum")
-        stage("packages")
-        run_pip(
-            [*pip, "install", *options, "--constraint", ENGINE / "constraints.txt", wheel],
+            [*pip, "-vv", "install", *options, "--constraint", ENGINE / "constraints.txt", wheel],
             root, env, purelib,
         )
 
-    stage("patch")
     if not purelib.resolve().is_relative_to(venv.resolve()):
         sys.exit("Expected isolated site-packages")
-    run("git", "-c", "core.autocrlf=false", "apply", "--include=pdf2zh_next/*", PATCH, cwd=purelib)
     stage("verify")
-    run(
-        python, "-I", "-X", "utf8", "-c",
-        "import pymupdf; from pdf2zh_next import DSHSettings, do_translate_async_stream; "
-        "from pdf2zh_next.translator.translator_impl.dsh import DSHTranslator",
+    subprocess.run(
+        [python, "-I", "-X", "utf8", "-c",
+         "import pymupdf; from pdf2zh_next import DSHSettings, do_translate_async_stream; "
+         "from pdf2zh_next.translator.translator_impl.dsh import DSHTranslator"],
+        cwd=root, env=env, check=True, stdout=sys.stderr,
     )
     ready.touch()
 

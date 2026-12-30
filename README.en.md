@@ -4,7 +4,7 @@
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
-**Linux:** [Stable v0.4.2](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.4.2) · **Windows x64 / Linux:** [Release candidate v0.5.0-rc.4](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0-rc.4)
+**Linux:** [Stable v0.4.2](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.4.2) · **Windows x64 / Linux:** [Release candidate v0.5.0-rc.5](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0-rc.5)
 
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
@@ -21,10 +21,11 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 
 1. Identify my OS and active DSH profile (desktop or web). Ask if unsure.
    Do not downgrade or overwrite a different plugin with the same name.
-2. On Linux default to stable v0.4.2. On Windows x64 ask before using v0.5.0-rc.4.
+2. On Linux default to stable v0.4.2. On Windows x64 ask before using v0.5.0-rc.5.
 3. Verify the .tgz against SHA256SUMS from the same release, then install and enable it.
    Keep TLS verification enabled.
-4. Check Git and Python. On Windows try DSH's Python first. Do not edit the registry.
+4. Check Python. Only Linux stable v0.4.2 needs Git. The release candidate does not.
+   On Windows try DSH's Python first. Do not edit the registry.
    Ask before installing system software or restarting DSH. Reuse a working engine or
    install it from the Translate PDF panel.
    If the release candidate times out or gets HTTP 403, ask before trying the Tsinghua mirror.
@@ -40,7 +41,7 @@ All screenshots use sample data. Click an image to enlarge it.
 | :---: | :---: |
 | [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Queue, progress and completed jobs](screenshots/queue.png)](screenshots/tasks.png) |
 
-**Release candidate v0.5.0-rc.4** also lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
+**Release candidate v0.5.0-rc.5** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
 
 | Service settings · Index and export folder | Document details · Versions and glossaries |
 | :---: | :---: |
@@ -56,39 +57,39 @@ In DSH Desktop, open **Plugins → Add plugin**, paste **one** URL below, then i
 https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
 ```
 
-**Windows x64 / Linux · Release candidate v0.5.0-rc.4**
+**Windows x64 / Linux · Release candidate v0.5.0-rc.5**
 
 ```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.4/dsh-pdf2zh-0.5.0-rc.4.tgz
+https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.5/dsh-pdf2zh-0.5.0-rc.5.tgz
 ```
 
-1. **Check prerequisites.** Use a local DSH host with `node:sqlite`, panel support and a configured text model. Allow at least 3 GB of free space. The engine requires Git and Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`.
-   - **Windows:** Check [Git for Windows](https://git-scm.com/download/win). The installer tries DSH's Python first, without registry changes. Only install [Python 3.12 x64](https://www.python.org/downloads/windows/) if there is no working interpreter. Restart DSH after installing new software.
-   - **Linux:** Some distributions require a separate `python3-venv` package.
+1. **Check prerequisites.** Use a local DSH host with `node:sqlite`, panel support and a configured text model. Allow at least 3 GB of free space. The engine requires Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`.
+   - **Windows:** No Git required. The installer tries DSH's Python first, without registry changes. Only install [Python 3.12 x64](https://www.python.org/downloads/windows/) if there is no working interpreter. Restart DSH after installing new software.
+   - **Linux:** Only stable v0.4.2 requires Git. Some distributions require a separate `python3-venv` package.
 2. **Set up the engine.** Go to **Translate PDF → Service settings → Install engine**. Compatible engines are reused. In the release candidate, try the Tsinghua mirror if downloads stall or return HTTP 403. This only affects Python packages.
 3. **Try one page.** Choose a PDF you can share, the target language, a model and the first page. The first launch may download fonts and layout models. Export from Tasks or the library when the job finishes.
 
 > **Installation tips:** Use this repository's `.tgz`, not GitHub's source archive. If DSH reports a certificate error while adding the plugin, download and verify the `.tgz` in a browser, then add it by local path. Keep TLS verification enabled. A different project offers a `pdf2zh` tool under the same package name. Use separate profiles if you need both.
 
-### Windows x64 / Linux release candidate v0.5.0-rc.4 · Installation details
+### Windows x64 / Linux release candidate v0.5.0-rc.5 · Installation details
 
 [Find the install button](screenshots/install.png) · [Switch to Linux stable instructions](https://github.com/zc1378273677-create/dsh-pdf2zh/blob/v0.4.2/README.en.md)
 
-The installer verifies the engine wheel against the [pinned SHA-256](engine/upstream.json), applies the bundled adapter in a private virtual environment and checks imports. Keep DSH running. Browsing, uploading and exporting do not require the engine.
+The installer checks the bundled engine wheel’s SHA-256, downloads third-party dependencies, installs into a private virtual environment and checks imports. The adapter is built from the [pinned upstream wheel and patch](engine/upstream.json) before release. No Git is needed on the user’s machine. Keep DSH running. Browsing, uploading and exporting do not require the engine.
 
 **Package index:** The default is PyPI unless the DSH host sets `PIP_INDEX_URL` (Host default). If PyPI is slow in mainland China, try [Tsinghua (TUNA)](https://pypi.tuna.tsinghua.edu.cn/simple/) or the [Aliyun mirror](https://mirrors.aliyun.com/pypi/simple/). pip uses a 120-second socket timeout and up to five retries. If a wheel is missing, switch back to PyPI and retry. The installer uses one index per attempt without changing system settings. This choice does not affect the plugin download, fonts, layout models or translation requests.
 
-**Setup progress:** [Downloads](screenshots/download-progress.png) show bytes and a percentage for the current file when available. With older pip, small files, cached wheels or unknown totals, the panel shows available package names, byte counts or cache status instead. [Installation](screenshots/install-progress.png) counts packages installed before applying and verifying the adapter. Compatible engines are reused.
+**Setup progress:** [Downloads](screenshots/download-progress.png) show bytes and a percentage for the current file when available. With older pip, small files, cached wheels or unknown totals, the panel shows available package names, byte counts or cache status instead. [Installation](screenshots/install-progress.png) counts packages installed before verifying the engine. Compatible engines are reused.
 
 For `dsh web` only, you can instead install from the command line and restart the web host. Desktop uses a separate profile.
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.4/dsh-pdf2zh-0.5.0-rc.4.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.5/dsh-pdf2zh-0.5.0-rc.5.tgz
 ```
 
-If the banner is missing after upgrading to v0.5.0-rc.4, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
+If the banner is missing after upgrading to v0.5.0-rc.5, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
 
-If setup fails, check Git and Python on the host's `PATH`, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. The installer ignores user pip configuration and does not modify system Python.
+If setup fails, check the Python runtime, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. The installer ignores user pip configuration and does not modify system Python.
 
 **Reporting a problem?** Include your OS, DSH and plugin versions and the step that failed. Crop screenshots to the plugin and redact usernames, file paths, model accounts and document names. Do not share credentials, sign-in links, raw logs or private PDFs.
 

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -32,7 +33,30 @@ def pypi(version=''):
         return json.load(response)
 
 
-def check_wheel(version, patch, expected=None):
+def bundle_wheel(filename, wheel, patch, revision):
+    """Build on the release host. Clients never edit installed site-packages."""
+    dest = ROOT / 'engine/bundle'
+    dest.mkdir(exist_ok=True)
+    tool = [sys.executable, '-I', '-m', 'wheel']
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / filename
+        source.write_bytes(wheel)
+        subprocess.run([*tool, 'unpack', source], cwd=tmp, check=True)
+        unpacked = source.with_name(filename.removesuffix('-py3-none-any.whl'))
+        git(unpacked, '-c', 'core.autocrlf=false', 'apply', '--include=pdf2zh_next/*', '-', data=patch)
+        # wheel pack regenerates RECORD, including the new translator module.
+        build = f'{revision}dsh'
+        subprocess.run([*tool, 'pack', unpacked, '--build-number', build], cwd=tmp,
+                       env=dict(os.environ, SOURCE_DATE_EPOCH='1700000000'), check=True)
+        name = filename.replace('-py3-', f'-{build}-py3-')
+        result = (Path(tmp) / name).read_bytes()
+    require(not any(p.name != name for p in dest.glob('*.whl')), 'Remove stale wheels from engine/bundle/')
+    (dest / name).write_bytes(result)
+    (dest / 'SHA256SUMS').write_text(f'{hashlib.sha256(result).hexdigest()}  {name}\n', encoding='ascii')
+    print(f'Bundled {name} ({len(result)} bytes)')
+
+
+def check_wheel(version, patch, expected=None, bundle_revision=None):
     filename = f'pdf2zh_next-{version}-py3-none-any.whl'
     files = [f for f in pypi(version)['urls'] if f['filename'] == filename and not f['yanked']]
     require(len(files) == 1, f'No supported PyPI wheel: {filename}')
@@ -44,9 +68,12 @@ def check_wheel(version, patch, expected=None):
         wheel = response.read()
     require(hashlib.sha256(wheel).hexdigest() == digest, 'Wheel checksum mismatch')
     # PyPI need not contain exactly the same files as the matching Git tag.
-    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(io.BytesIO(wheel)) as archive:
-        archive.extractall(tmp, [p for p in archive.namelist() if p.startswith('pdf2zh_next/')])
-        git(tmp, 'apply', '--check', '--include=pdf2zh_next/*', '-', data=patch)
+    if bundle_revision is not None:
+        bundle_wheel(filename, wheel, patch, bundle_revision)
+    else:
+        with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(io.BytesIO(wheel)) as archive:
+            archive.extractall(tmp, [p for p in archive.namelist() if p.startswith('pdf2zh_next/')])
+            git(tmp, 'apply', '--check', '--include=pdf2zh_next/*', '-', data=patch)
     print(f'{filename}: SHA-256 and adapter OK')
     return digest
 
@@ -95,7 +122,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('check', help='Compare the pin with PyPI; never update automatically')
-    commands.add_parser('verify', help='Verify the pinned Git tag, source patch and PyPI wheel')
+    verify = commands.add_parser('verify', help='Verify the pinned Git tag, source patch and PyPI wheel')
+    verify.add_argument('--bundle', action='store_true', help='Repack the adapter for distribution (requires wheel)')
     prepare = commands.add_parser('prepare', help='Clone a new upstream tree and stage the adapter')
     prepare.add_argument('version', help='X.Y.Z')
     prepare.add_argument('directory', type=Path)
@@ -121,7 +149,7 @@ def main():
             require(checkout(pin['version'], source) == pin['commit'], 'Git tag does not match the pin')
             git(source, 'apply', '--check', '--index', str(PATCH))
             print(f"v{pin['version']} ({pin['commit']}): source including tests OK")
-        check_wheel(pin['version'], patch, pin['wheelSha256'])
+        check_wheel(pin['version'], patch, pin['wheelSha256'], pin['revision'] if args.bundle else None)
 
 
 if __name__ == '__main__':
@@ -130,4 +158,4 @@ if __name__ == '__main__':
     except subprocess.CalledProcessError as error:
         if error.output:
             print(error.output.decode(errors='replace'))
-        raise SystemExit(f'Git operation failed: {error.cmd[1]}') from error
+        raise SystemExit(f'Build operation failed: {error.cmd[0]} {error.cmd[1]}') from error
