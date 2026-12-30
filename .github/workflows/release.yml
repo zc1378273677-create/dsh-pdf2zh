@@ -77,13 +77,23 @@ jobs:
             exit 1
           fi
           tail -n 8 host.log
+      - name: Install the archive into an isolated Windows DSH profile
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if ! bash scripts/test-dsh.sh dist/*.tgz >dsh.log 2>&1; then
+            tail -n 30 dsh.log
+            tail -10 dsh.log | cut -c1-220 | sed 's/^/::error title=DSH profile::/'
+            exit 1
+          fi
+          tail -n 1 dsh.log
       - name: Test the installer, adapter and worker from the archive
         shell: bash
         run: |
           tar -xzf dist/*.tgz
           if ! bash scripts/test-engine.sh "$PWD/package" >adapter.log 2>&1; then
             tail -n 80 adapter.log
-            grep -E '^(FAILED |ERROR |ERROR: |E +[[:alpha:]]|[[:alnum:]_.]+(Error|Exception):|fatal:|error:|[+\-] .{0,120}$|.*No such file)' adapter.log \
+            grep -E '^(FAILED |ERROR |ERROR: |E +[[:alpha:]]|[[:alnum:]_.]+(Error|Exception):|fatal:|error:|[-+] .{0,120}$|.*No such file)' adapter.log \
               | tail -8 | cut -c1-220 | sed 's/^/::error title=Adapter test::/' || true
             exit 1
           fi
@@ -108,6 +118,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist && sha256sum -c SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${options[@]}" \
             --title "dsh-pdf2zh $GITHUB_REF_NAME" --notes-file "releases/$GITHUB_REF_NAME.md" \
             "dist/dsh-pdf2zh-${GITHUB_REF_NAME#v}.tgz" dist/SHA256SUMS

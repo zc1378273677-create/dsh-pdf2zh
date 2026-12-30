@@ -10,16 +10,18 @@
 
 [查看文库](screenshots/library.png) · [查看任务队列](screenshots/tasks.png)（截图使用示例数据）
 
-## 安装 v0.4.2
+## 安装 v0.5.0-rc.1（Windows x64 / Linux 测试版）
 
 > **同名插件提醒：** 本项目是 `zc1378273677-create/dsh-pdf2zh`，提供「PDF 翻译」侧栏。`yeahlvy/dsh-pdf2zh` 是另一个提供 `pdf2zh` 工具的项目。两者使用相同的包名，请核对链接中的仓库所有者，并使用不同的 DSH 配置（profile）安装。
 
-支持 **Linux 本机 DSH**，宿主需提供 `node:sqlite`、桌面面板及可用的文本模型。翻译需要 **Git** 和 **Python 3.10–3.13**（推荐 3.12，须包含 `venv` 和 `ensurepip`），建议预留至少 3 GB 空间。部分系统需单独安装 `python3-venv`。不需要手动克隆翻译引擎、打补丁或编译插件。
+支持 **Windows x64 和 Linux 本机 DSH**，宿主需提供 `node:sqlite`、桌面面板及可用的文本模型。翻译需要 **Git** 和 **Python 3.10–3.13**（推荐 3.12，须包含 `venv` 和 `ensurepip`），建议预留至少 3 GB 空间。部分系统需单独安装 `python3-venv`。不需要手动克隆翻译引擎、打补丁或编译插件。
+
+**Windows 准备工作**：不需要 WSL、Docker 或 Bash。建议安装 [Python 3.12 x64](https://www.python.org/downloads/windows/)（包含 `py` 启动器，勾选添加到 PATH）和 [Git for Windows](https://git-scm.com/download/win)（允许第三方程序使用 Git）。在新 PowerShell 中运行 `py -3.12 --version` 和 `git --version`。没有 `py` 时也可使用 PATH 上的 `python.exe`，不要使用只会打开 Microsoft Store 的别名。完全退出并重新启动 DSH，让它识别新环境变量。
 
 1. 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下面的安装包链接，安装并启用。**从旧版升级时，请从系统托盘完全退出 DSH 后重开。**请使用 `.tgz`，不要使用 GitHub 自动生成的 Source code 压缩包。
 
    ```text
-   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
+   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.1/dsh-pdf2zh-0.5.0-rc.1.tgz
    ```
 
 2. 在左侧打开「PDF 翻译」，点击标签栏下方、文件上传区上方浅蓝色提示条右侧的 **[安装翻译引擎](screenshots/install.png)**，也可从右上角「服务设置」安装。插件只在点击后才从 PyPI 下载引擎和依赖，校验引擎安装包的 SHA-256，在独立虚拟环境内应用内置补丁并验证导入。安装可取消、重试；请保持 DSH 运行。浏览文库和上传、导出无需安装引擎。
@@ -28,14 +30,15 @@
 使用 `dsh web` 的用户也可执行以下命令，然后重启对应的宿主。`web` 与桌面端不是同一个配置，桌面端请使用上面的插件页面。
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.1/dsh-pdf2zh-0.5.0-rc.1.tgz
 ```
 
 ### 安装位置与排错
 
-**看不到安装按钮？** 如果从旧版切换到 v0.4.2，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
+**看不到安装按钮？** 如果从旧版切换到 v0.5.0-rc.1，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
 
-- 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-<上游版本>-<适配修订号>/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
+- Windows：文库与引擎位于 `%LOCALAPPDATA%\dsh-pdf2zh\`，Python 可执行文件位于 `engine-<上游版本>-<修订号>\.venv\Scripts\python.exe`。安装时优先通过 `py.exe` 查找 3.12、3.13、3.11、3.10，其次尝试 `python.exe`、`python3.exe`。若提示不支持平台，请确认使用的是本页的 `.tgz`，不要更改旧版清单或关闭 DSH 的平台检查。
+- Linux 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-<上游版本>-<适配修订号>/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
 - 安装器只接受预编译的 Python 包，[锁定 PDFMathTranslate-next 版本及校验值](engine/upstream.json)，另有 [WebUI 依赖约束](engine/constraints.txt)，其余依赖由 pip 解析。可通过 `PIP_INDEX_URL` 指定可信 PyPI 镜像；不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
 - 原有源码链接安装仍可用：若插件实际位于含 DSH 适配的引擎仓库 `integrations/dsh/` 下，并且已有 `.venv`，则继续使用该引擎根目录。**不要同时启用两份插件**。切换到 Release 前，请先在旧插件中导入需要的历史译文，再停用旧插件；新版继续使用同一用户的文库，不会自动搜索其他仓库。
 
@@ -48,15 +51,18 @@ dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/r
 - **翻译任务**：串行处理，显示阶段和进度。可切回聊天，完成后有应用内提示。可取消或重试。请保持 DSH 运行；退出或停用插件将中断未完成任务，下次不会自动重新提交。
 - **我的文库**：搜索、筛选、切换卡片/列表。按内容哈希复用同一份 PDF，重复翻译前提示并保留旧版本。点击文档可查看版本、导出原文/单语 PDF/双语 PDF/术语表、打开目录、重命名或移入回收站。未提取出术语时不会生成 CSV。回收站可恢复或永久删除该文档及其所有版本。
 - **导入历史译文**：在「我的文库」中主动点击并确认。仅从引擎根目录下的 `pdf2zh_files/<会话 ID>/` 复制能与原文匹配的译文和术语表，不移动、不删除、不调用模型。同一篇文章的不同会话保留为多个版本；重复导入跳过已导入的会话结果。
-- **导出**：直接写入系统下载目录的 `PDFMathTranslate/`（如 `~/下载/PDFMathTranslate/`），显示完整路径，可打开所在目录。同名文件加 `_2` 等后缀，不会覆盖。无需允许内置浏览器下载。
+- **导出**：直接写入系统下载目录的 `PDFMathTranslate/`（Windows：`%USERPROFILE%\Downloads\PDFMathTranslate\`；Linux：如 `~/下载/PDFMathTranslate/`），显示完整路径，可打开所在目录。同名文件加 `_2` 等后缀，不会覆盖。无需允许内置浏览器下载。
 
 ### 本地数据
 
-文库位于 `~/.local/share/dsh-pdf2zh/`，仅当前 Linux 用户可访问。`library.db` 保存元数据和设置，`documents/<SHA-256>/` 保存原文、缩略图和 `translations/<任务 ID>/` 下的结果。缩略图使用可选的 `pdftoppm`（Poppler），不可用时显示文件图标。备份时请先退出 DSH，再复制整个文库目录。删除文库记录不会清理旧版文件、下载副本或翻译引擎的独立缓存。
+Windows 文库位于 `%LOCALAPPDATA%\dsh-pdf2zh\`，继承当前 Windows 用户目录的访问控制；Linux 文库位于 `~/.local/share/dsh-pdf2zh/`，仅当前 Linux 用户可访问。`library.db` 保存元数据和设置，`documents/<SHA-256>/` 保存原文、缩略图和 `translations/<任务 ID>/` 下的结果。缩略图使用可选的 `pdftoppm`（Poppler），不可用时显示文件图标。备份时请先退出 DSH，再复制整个文库目录。删除文库记录不会清理旧版文件、下载副本或翻译引擎的独立缓存。
 
 ### 连接与旧版 WebUI
 
-插件通过 DSH Remote API 处理本地所有者的面板请求。翻译服务与宿主使用进程管道，翻译文本通过同一用户的 Unix 套接字转到 `ctx.llm.stream()`，不调用智能体或工具。原生面板不监听 TCP 端口。同一用户请只启用一个插件实例；同一 Linux 用户的进程也能访问套接字。可用下列命令检查默认 Codex 目录或指定提供商的模型目录（不验证剩余额度）：
+插件通过 DSH Remote API 处理本地所有者的面板请求。翻译服务与宿主使用进程管道，翻译文本转到 `ctx.llm.stream()`，不调用智能体或工具。原生面板不监听 TCP 端口。同一用户请只启用一个插件实例。
+
+- **Windows**：每次启动使用新的本机命名管道和随机会话令牌。仅从面板启动的翻译进程和旧版 WebUI 获得连接信息，不写入磁盘或命令行。不支持从独立终端手动连接 `--dsh`。
+- **Linux**：同一 Linux 用户的进程也能访问 Unix 套接字。可用下列命令检查默认 Codex 目录或指定提供商的模型目录（不验证剩余额度）：
 
 ```sh
 curl --fail --unix-socket "$HOME/.cache/pdf2zh-dsh/chat.sock" http://localhost/v1/models
@@ -65,7 +71,7 @@ curl --fail --unix-socket "$HOME/.cache/pdf2zh-dsh/chat.sock" http://localhost/v
 
 若无套接字，检查插件是否已启用，`~/.cache/pdf2zh-dsh` 归当前用户所有且权限为 `0700`。若无模型，检查对应提供商在 DSH 中的登录和模型路由。
 
-右上角「服务设置 → 用默认浏览器打开旧版 WebUI」会检查并按需启动本机 Gradio，随后通过 `xdg-open` 用系统默认浏览器打开 `http://127.0.0.1:7860/`。复用现有 DSH WebUI，不关闭外部启动的实例。旧版可在浏览器中直接下载。也可以在引擎根目录运行以下命令，`--dsh-provider` 默认为 `openai-codex`，可替换为已配置的提供商 ID：
+右上角「服务设置 → 用默认浏览器打开旧版 WebUI」会检查并按需启动本机 Gradio，随后用系统默认浏览器打开 `http://127.0.0.1:7860/`。复用现有 DSH WebUI，不关闭外部启动的实例。旧版可在浏览器中直接下载。Linux 也可以在引擎根目录运行以下命令，`--dsh-provider` 默认为 `openai-codex`，可替换为已配置的提供商 ID：
 
 ```sh
 .venv/bin/pdf2zh_next --gui --dsh --ui-lang zh --qps 1 --term-qps 1

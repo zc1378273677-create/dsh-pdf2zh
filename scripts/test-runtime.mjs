@@ -56,7 +56,7 @@ try {
   }
   assert.deepEqual(events, ['ready', 'progress', 'finish'])
   assert.equal(readFileSync(join(directory, 'mono.pdf'), 'utf8'), '译文')
-  assert(calls.includes('纸张 {v1}'))
+  assert.equal(calls.filter(prompt => prompt === '纸张 {v1}').length, 8)
   console.log(`${process.platform}: packaged worker, UTF-8 paths and authenticated model bridge OK`)
 } finally {
   clearTimeout(timeout)
