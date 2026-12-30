@@ -57,13 +57,14 @@ test('setup requires an explicit request, retries safely and ignores client path
   await stub('python3.11', `
     /bin/mkdir -p "$3/.venv/bin"
     echo packages
+    echo '{"phase":"download","name":"pdf2zh_next","done":120,"total":400}'
     echo 'private diagnostics'
     : > "$3/.venv/bin/python"
     : > "$3/.venv/bin/pdf2zh_next"
     exit 1`)
   await call('install', { root: dir, python: '/ignored' })
   await engine.pending
-  assert.deepEqual(engine.status, { ready: false, stage: null, error: 'packages' })
+  assert.deepEqual(engine.status, { ready: false, stage: null, error: 'packages', indexes: engine.indexes })
   await stub('python3.11', `
     [ "$1" = '-I' ] && [ -f "$2" ] || exit 1
     echo verify
@@ -83,14 +84,22 @@ test('setup requires an explicit request, retries safely and ignores client path
 
 test('setup keeps the library responsive and can be cancelled without starting a worker', { skip: windows }, async t => {
   const { call, engine, stub } = await fixture(t)
-  await stub('python3.12', 'echo packages\nexec /bin/sleep 30')
-  await call('install')
-  for (let i = 0; i < 100 && engine.stage !== 'packages'; i++) await wait(10)
+  await stub('python3.12', `
+    [ "$PIP_INDEX_URL" = 'https://mirrors.aliyun.com/pypi/simple/' ] || exit 1
+    echo packages
+    echo '{"phase":"install","done":7,"total":12}'
+    exec /bin/sleep 30`)
+  const previous = process.env.PIP_INDEX_URL
+  await call('install', { index: 'aliyun' })
+  for (let i = 0; i < 100 && !engine.progress; i++) await wait(10)
+  assert.equal(process.env.PIP_INDEX_URL, previous)
   const status = await call('status')
   assert.equal(status.engine.stage, 'packages')
+  assert.equal(status.engine.index, 'aliyun')
+  assert.deepEqual(status.engine.progress, { phase: 'install', done: 7, total: 12 })
   assert.deepEqual(status.docs, [])
   await call('cancelInstall')
-  assert.deepEqual(engine.status, { ready: false, stage: null, error: null })
+  assert.deepEqual(engine.status, { ready: false, stage: null, error: null, indexes: engine.indexes })
   assert.equal(engine.child, null)
 })
 
@@ -112,4 +121,46 @@ test('a previous compatible Linux environment is reused only on Linux', async t 
   await mkdir(join(prior, '.venv/bin'), { recursive: true })
   for (const file of ['.venv/bin/python', '.venv/bin/pdf2zh_next', '.ready']) await writeFile(join(prior, file), '')
   assert.equal(new Engine(data).root, !windows && pin.compatibleLinuxRevision ? prior : engine.root)
+})
+
+test('package index selection preserves private host defaults and rejects arbitrary URLs', async t => {
+  const { engine, call } = await fixture(t)
+  const previous = process.env.PIP_INDEX_URL
+  t.after(() => {
+    if (previous === undefined) delete process.env.PIP_INDEX_URL
+    else process.env.PIP_INDEX_URL = previous
+  })
+  delete process.env.PIP_INDEX_URL
+  assert.deepEqual(engine.status.indexes, ['pypi', 'aliyun'])
+  process.env.PIP_INDEX_URL = 'https://secret@example.invalid/simple/'
+  assert.deepEqual(engine.status.indexes, ['default', 'pypi', 'aliyun'])
+  assert.doesNotMatch(JSON.stringify(engine.status), /secret/)
+  for (const index of ['https://example.invalid/', '__proto__', ['aliyun'], null]) {
+    await assert.rejects(call('install', { index }), /invalid/)
+  }
+  assert.equal(engine.pending, undefined)
+})
+
+test('polls with an unchanged library revision get only sanitized progress for the current step', async t => {
+  const { engine, call } = await fixture(t)
+  const { revision } = await call('status')
+  const emit = data => engine.onInstallerLine(JSON.stringify(data))
+  const bytes = { phase: 'download', name: 'pymupdf', done: 256, total: 0 }
+  emit(bytes)
+  assert(!engine.status.progress)
+  engine.onInstallerLine('packages')
+  emit({ ...bytes, url: 'https://secret@example.invalid' })
+  engine.onInstallerLine('{invalid json')
+  for (const invalid of [{ name: '/private' }, { phase: 'other' }, { done: -1 }, { total: 128 }, { done: '12' }]) {
+    emit({ ...bytes, ...invalid })
+  }
+  assert.deepEqual((await call('status', { revision })).engine.progress, bytes)
+  for (const event of [{ phase: 'cached', name: 'Pillow' }, { phase: 'resolve', name: 'pydantic_core', count: 6 },
+    { phase: 'install', done: 0, total: 129 }]) {
+    emit(event)
+    assert.deepEqual(engine.status.progress, event)
+  }
+  engine.onInstallerLine('verify')
+  emit(bytes)
+  assert(!engine.status.progress)
 })

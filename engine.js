@@ -12,6 +12,28 @@ const interpreters = windows
   ? [...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
   : [...versions.map(version => [`python${version}`]), ['python3']]
 const stages = new Set(['directory', 'git', 'venv', 'packages', 'patch', 'verify'])
+const packageIndexes = new Map([
+  ['pypi', 'https://pypi.org/simple/'],
+  ['aliyun', 'https://mirrors.aliyun.com/pypi/simple/'],
+])
+
+// Treat installer stdout as a narrow protocol. Never expose arbitrary pip
+// output (or extra JSON fields containing paths or index credentials) to DSH.
+function packageProgress(line) {
+  if (!line.startsWith('{') || line.length > 256) return
+  let data
+  try { data = JSON.parse(line) } catch { return }
+  const { phase, name, count, done, total } = data
+  const named = typeof name === 'string' && /^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$/i.test(name)
+  if (phase === 'cached' && named) return { phase, name }
+  if (phase === 'resolve' && named && Number.isSafeInteger(count) && count > 0) return { phase, name, count }
+  if (phase !== 'install' && !(phase === 'download' && named)) return
+  const info = phase === 'install' ? { phase } : { phase, name }
+  if (done === undefined && total === undefined) return info
+  if (!Number.isSafeInteger(done) || !Number.isSafeInteger(total) || done < 0 || total < 0) return
+  if (total ? done > total : phase !== 'download') return
+  return { ...info, done, total }
+}
 
 function managed(root) {
   return existsSync(join(root, '.ready')) && existsSync(executable(root, 'python')) &&
@@ -22,6 +44,7 @@ function managed(root) {
 // parent venv. Never discover executables by walking up from node_modules.
 export class Engine {
   stage = null
+  progress = null
   error = null
   constructor(dataDir, plugin = pluginDir) {
     const project = resolve(plugin, '../..')
@@ -42,31 +65,57 @@ export class Engine {
     return this.source ? existsSync(executable(this.root, 'python')) : managed(this.root)
   }
 
+  // The host may already point at a private index. Expose only IDs; its URL
+  // may include credentials. Do not accept arbitrary URLs from the panel.
+  get indexes() {
+    const keys = [...packageIndexes.keys()]
+    if (process.env.PIP_INDEX_URL) keys.unshift('default')
+    return keys
+  }
+
   get status() {
-    return { ready: this.installed, stage: this.stage, error: this.error }
+    const status = { ready: this.installed, stage: this.stage, error: this.error }
+    if (!status.ready) status.indexes = this.indexes
+    if (this.stage) status.index = this.index
+    if (this.progress) status.progress = this.progress
+    return status
+  }
+
+  onInstallerLine(line) {
+    if (stages.has(line)) {
+      this.stage = line
+      this.progress = null
+    } else if (this.stage === 'packages') {
+      const info = packageProgress(line)
+      if (info) this.progress = info
+    }
   }
 
   // Installation is explicit and outlives a panel mount. Do not block RPCs
   // (including uploads, polling and cancellation) while pip downloads packages.
-  install() {
+  install(index = this.indexes[0]) {
     if (this.pending || this.source || this.installed) return
-    this.stage = 'python'
+    if (!this.indexes.includes(index)) throw Error('invalid')
+    this.index = index
     this.error = null
     this.cancelled = false
     this.pending = this.setup().catch(() => { this.error = this.stage }).finally(() => {
       if (this.cancelled || this.installed) this.error = null
-      this.stage = this.pending = this.child = null
+      this.stage = this.progress = this.pending = this.child = null
     })
   }
 
   async setup() {
+    const url = packageIndexes.get(this.index)
+    const env = url ? { ...process.env, PIP_INDEX_URL: url } : process.env
     for (const [python, ...args] of interpreters) {
       this.stage = 'python'
+      this.progress = null
       const child = this.child = spawn(python, [...args, '-I', join(pluginDir, 'engine/install.py'), this.root], {
-        detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+        env, detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
       })
       const lines = createInterface({ input: child.stdout })
-      lines.on('line', value => { if (stages.has(value)) this.stage = value })
+      lines.on('line', value => this.onInstallerLine(value))
       const code = await new Promise(resolve => {
         child.once('error', () => resolve(78))
         child.once('close', resolve)

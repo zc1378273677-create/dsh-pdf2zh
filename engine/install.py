@@ -5,11 +5,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+from threading import Thread
 
 WINDOWS = os.name == "nt"
 ENGINE = Path(__file__).resolve().parent
@@ -20,6 +22,109 @@ PATCH = ENGINE / "pdf2zh-next.patch"
 
 def stage(name):
     print(name, flush=True)
+
+
+# Only allow project names and counters onto stdout. pip diagnostics can
+# contain absolute paths, private index URLs and credentials.
+PROJECT = r"[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,126}[a-zA-Z0-9])?"
+WHEEL = re.compile(
+    r"(Downloading|Resuming download|Using cached) ([a-zA-Z0-9_.]+)-"
+    r"[a-zA-Z0-9.+_!-]+\.whl(\.metadata)?(?: \([^()]*\))?"
+)
+
+
+def progress(phase, **fields):
+    print(json.dumps({"phase": phase, **fields}), flush=True)
+
+
+def canonical(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def progress_bar(help_text):
+    # Older bundled pip versions still report package names, but reject raw.
+    choices = re.search(rb"--progress-bar[^\[]*\[([^\]]+)\]", help_text)
+    return "raw" if choices and b"raw" in choices[1].replace(b",", b" ").split() else "off"
+
+
+def watch_install(proc, purelib, targets):
+    # pip's raw protocol only covers transfers. The INSTALLER marker is
+    # written after byte compilation, just before pip finalizes RECORD.
+    # Count only packages in this install, not venv bootstrap tools.
+    total = len(targets)
+    pending = targets.copy()
+    progress("install", done=0, total=total)
+    while True:
+        try:
+            if proc.wait(timeout=0.4) == 0:
+                progress("install", done=total, total=total)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        before = len(pending)
+        try:
+            for info in purelib.glob("*.dist-info"):
+                name = canonical(info.name.removesuffix(".dist-info").rsplit("-", 1)[0])
+                if name in pending and (info / "INSTALLER").is_file() and (info / "RECORD").is_file():
+                    pending.remove(name)
+        except OSError:
+            continue  # Progress is optional, never fail an install over it.
+        if 0 < len(pending) < before:
+            progress("install", done=total - len(pending), total=total)
+
+
+def run_pip(command, root, env, purelib):
+    seen = set()
+    current = watcher = None
+    with subprocess.Popen(
+        command, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        encoding="utf-8", errors="replace",
+    ) as proc:
+        for raw in proc.stdout:
+            sys.stderr.write(raw)
+            if watcher:
+                continue  # Keep draining the pipe while pip installs silently.
+            line = raw.strip()
+            if line.startswith("Installing collected packages: "):
+                current = None
+                names = line.split(": ", 1)[1].split(", ")
+                if all(re.fullmatch(PROJECT, name) for name in names):
+                    targets = {canonical(name) for name in names}
+                    watcher = Thread(target=watch_install, args=(proc, purelib, targets))
+                    watcher.start()
+                else:
+                    progress("install")
+                continue
+            if match := re.fullmatch(r"Progress ([0-9]{1,15}) of ([0-9]{1,15})", line):
+                done, total = map(int, match.groups())
+                if current and (not total or done <= total):
+                    progress("download", name=current, done=done, total=total)
+                continue
+            if match := re.match(rf"Collecting ({PROJECT})(?=[ <>=!~;\[(]|$)", line):
+                current = None
+                name = match[1]
+            elif line.startswith(("Downloading ", "Resuming download ", "Using cached ")):
+                current = None
+                wheel = WHEEL.fullmatch(line)
+                if not wheel or not re.fullmatch(PROJECT, wheel[2]):
+                    stage("packages")
+                    continue
+                action, name, metadata = wheel.groups()
+                if not metadata:
+                    if action == "Using cached":
+                        progress("cached", name=name)
+                    else:
+                        current = name
+                        progress("download", name=name)
+                    continue
+            else:
+                continue
+            seen.add(canonical(name))
+            progress("resolve", name=name, count=len(seen))
+        if watcher:
+            watcher.join()
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, command)
 
 
 def redirected(path):
@@ -88,27 +193,35 @@ def install(root):
         subprocess.run(args, cwd=cwd, env=env, check=True, stdout=sys.stderr)
 
     run(sys.executable, "-I", "-m", "venv", venv)
+    purelib = Path(subprocess.check_output(
+        [python, "-I", "-X", "utf8", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+        env=env, encoding="utf-8",
+    ).strip())
+    if not purelib.resolve().is_relative_to(venv.resolve()):
+        sys.exit("Expected isolated site-packages")
+
     stage("packages")
-    pip = [python, "-I", "-m", "pip", "--disable-pip-version-check", "--no-input"]
+    pip = [python, "-I", "-u", "-X", "utf8", "-m", "pip", "--disable-pip-version-check", "--no-input"]
+    help_text = subprocess.run(
+        [*pip, "install", "--help"], cwd=root, env=env, stdout=subprocess.PIPE,
+    ).stdout
+    options = ["--progress-bar", progress_bar(help_text), "--only-binary=:all:"]
     with tempfile.TemporaryDirectory(dir=venv) as temp:
-        run(
-            *pip, "download", "--no-deps", "--only-binary=:all:",
-            "-d", temp, f"pdf2zh-next=={VERSION}",
+        run_pip(
+            [*pip, "download", *options, "--no-deps", "-d", temp, f"pdf2zh-next=={VERSION}"],
+            root, env, purelib,
         )
         wheel = Path(temp) / f"pdf2zh_next-{VERSION}-py3-none-any.whl"
         if hashlib.sha256(wheel.read_bytes()).hexdigest() != PIN["wheelSha256"]:
             sys.exit("Unexpected pdf2zh-next wheel checksum")
-        run(
-            *pip, "install", "--only-binary=:all:",
-            "--constraint", ENGINE / "constraints.txt", wheel,
+        stage("packages")
+        run_pip(
+            [*pip, "install", *options, "--constraint", ENGINE / "constraints.txt", wheel],
+            root, env, purelib,
         )
 
     stage("patch")
-    purelib = subprocess.check_output(
-        [python, "-I", "-X", "utf8", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
-        env=env, encoding="utf-8",
-    ).strip()
-    if not Path(purelib).resolve().is_relative_to(venv.resolve()):
+    if not purelib.resolve().is_relative_to(venv.resolve()):
         sys.exit("Expected isolated site-packages")
     run("git", "-c", "core.autocrlf=false", "apply", "--include=pdf2zh_next/*", PATCH, cwd=purelib)
     stage("verify")

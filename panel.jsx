@@ -246,33 +246,68 @@ function apply(ctx) {
       </div>
     }
     const { stage, error } = engine
+    const indexes = { default: t('宿主默认', 'Host default'), pypi: t('PyPI 官方', 'PyPI'), aliyun: t('阿里云', 'Aliyun') }
+    const index = engine.indexes?.includes(s.installIndex) ? s.installIndex : engine.indexes?.[0]
+    const { phase, name, done, total, count } = (stage === 'packages' && engine.progress) || {}
+    const percent = total ? Math.floor(100 * done / total) : undefined
     const steps = {
       python: t('正在查找 Python…', 'Looking for Python…'),
       directory: t('正在准备安装目录…', 'Preparing the installation directory…'),
       git: t('正在检查 Git…', 'Checking Git…'),
       venv: t('正在创建独立 Python 环境…', 'Creating a private Python environment…'),
-      packages: t('正在下载并安装 PDFMathTranslate 和依赖…', 'Downloading and installing PDFMathTranslate and dependencies…'),
+      packages: t('正在准备 PDFMathTranslate 和依赖…', 'Preparing PDFMathTranslate and dependencies…'),
+      resolve: t('正在解析依赖', 'Resolving dependencies'),
+      download: t('正在下载', 'Downloading'),
+      cached: t('正在读取缓存', 'Using cached package'),
+      install: t('正在安装 PDFMathTranslate 和依赖', 'Installing PDFMathTranslate and dependencies'),
       patch: t('正在应用 DSH 补丁…', 'Applying the DSH adapter…'),
       verify: t('正在验证翻译引擎…', 'Verifying the engine…'),
     }
+    const title = steps[phase] || steps[stage]
+    let detail
+    if (phase === 'resolve') detail = t(`已识别 ${count} 个包`, `Packages found: ${count}`)
+    if (phase === 'download' && done !== undefined) {
+      detail = total ? t(`当前文件：${size(done)} / ${size(total)}`, `Current file: ${size(done)} / ${size(total)}`)
+        : t(`当前文件已下载 ${size(done)}`, `Current file: ${size(done)} downloaded`)
+    }
+    if (phase === 'install' && total) detail = t(`已安装 ${done} / ${total} 个包`, `Packages installed: ${done} / ${total}`)
+    if (stage === 'packages' && phase !== 'install' && indexes[engine.index]) {
+      const source = indexes[engine.index]
+      detail = detail ? `${detail} · ${source}` : t(`下载源：${source} · 请保持 DSH 运行`, `Package index: ${source} · Keep DSH running`)
+    }
+    detail ??= t('请保持 DSH 运行，期间仍可使用文库。', 'Keep DSH running. You can still use the library.')
     const failures = {
       python: t('未找到兼容的 Python，请安装 Python 3.10–3.13 并重启 DSH。', 'Install Python 3.10–3.13 and restart DSH.'),
       directory: t('请检查安装目录权限，并确保没有其他安装正在运行。', 'Check directory permissions and make sure no other install is running.'),
       git: t('未找到 Git，请安装 Git 并重启 DSH。', 'Install Git and restart DSH.'),
       venv: t('无法创建环境，请检查 Python 的 venv、ensurepip 和可用空间。', 'Check Python venv, ensurepip and free space.'),
-      packages: t('请检查 PyPI 连接和可用空间；若缺少预编译包，请改用 Python 3.12。', 'Check PyPI access and free space. Try Python 3.12 if wheels are unavailable.'),
+      packages: t('请检查网络和磁盘空间，或切换下载源后重试。若缺少预编译包，请改用 Python 3.12。', 'Check your connection and free space, or try another package index. Use Python 3.12 if wheels are unavailable.'),
       patch: t('DSH 补丁应用失败，请检查 Git 和插件版本。', 'Could not apply the adapter. Check Git and the plugin version.'),
       verify: t('引擎验证失败，请检查 Python 依赖后重试。', 'Engine verification failed. Check Python dependencies and retry.'),
     }
     return <div className="pz-msg pz-row pz-wrap pz-engine">
       <div className="pz-grow" role="status">
-        <strong>{steps[stage] || (error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating'))}</strong>
-        {stage ? <small>{t('可能需要几分钟。请保持 DSH 运行，期间仍可使用文库。', 'This may take a few minutes. Keep DSH running. You can still use the library.')}</small>
-          : <small>{t('需要 Python 3.10–3.13（含 venv）和 Git。将从 PyPI 下载依赖，安装到独立环境，不修改系统 Python。', 'Requires Python 3.10–3.13 with venv and Git. Downloads dependencies from PyPI into a private environment without changing system Python.')}</small>}
+        {stage ? <>
+          <div className="pz-row"><strong>{title}{name && ` · ${name}`}</strong>
+            {percent !== undefined && <b>{percent}%</b>}
+          </div>
+          <progress aria-label={name ? `${title} · ${name}` : title} aria-valuetext={detail} max={total || undefined} value={total ? done : undefined}/>
+          <small>{detail}</small>
+        </> : <>
+          <strong>{error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating')}</strong>
+          <small>{t('需要 Python 3.10–3.13（含 venv）和 Git。将下载依赖并安装到独立环境，不修改系统 Python。', 'Requires Python 3.10–3.13 with venv and Git. Downloads dependencies into a private environment without changing system Python.')}</small>
+        </>}
         {error && <small className="pz-warn">{failures[error] || problem('operation')}</small>}
       </div>
       {stage ? <Button onClick={()=>perform(()=>run('cancelInstall'))}>{t('取消安装','Cancel install')}</Button>
-        : <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install'))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>}
+        : <div className="pz-inline pz-wrap">
+          {index && <label className="pz-inline">{t('下载源', 'Package index')}
+            <select value={index} onChange={e => set({ installIndex: e.target.value })}>
+              {engine.indexes.map(key => <option key={key} value={key}>{indexes[key]}</option>)}
+            </select>
+          </label>}
+          <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install', { index }))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>
+        </div>}
     </div>
   }
   function Service({ state: s }) {

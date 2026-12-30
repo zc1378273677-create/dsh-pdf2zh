@@ -18,6 +18,7 @@ else
 fi
 engine=$(node --input-type=module -e 'import {pathToFileURL} from "node:url"; const {Engine} = await import(pathToFileURL(process.argv[1])); console.log(new Engine(".").root)' "$plugin/engine.js")
 python="$engine/.venv/$bin"
+"$system" -I "$scripts/test-progress.py" "$plugin/engine/install.py"
 "$system" -I "$plugin/engine/install.py" "$work/$engine"
 git apply --include='tests/test_dsh*.py' "$plugin/engine/pdf2zh-next.patch"
 cp "$plugin/worker.py" integrations/dsh/

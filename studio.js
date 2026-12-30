@@ -158,7 +158,7 @@ export class Studio {
     const { action, id } = request
     if (['start', 'restart', 'enqueue', 'retry'].includes(action)) check(this.engine.installed, 'missing')
     switch (action) {
-      case 'install': this.engine.install(); break
+      case 'install': this.engine.install(request.index); break
       case 'cancelInstall': await this.engine.cancel(); break
       case 'status':
         return { status: this.status, error: this.error, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,

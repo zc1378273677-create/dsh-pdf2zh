@@ -151,7 +151,16 @@
 .pz .pz-modal .pz-msg {margin:0}
 .pz .pz-engine {background:var(--soft);padding:14px 16px}
 .pz .pz-engine .pz-grow {flex:1 1 320px}
-.pz .pz-engine small {margin-top:3px}
+.pz .pz-engine small {margin-top:3px;font-variant-numeric:tabular-nums}
+.pz .pz-engine b {color:var(--accent);font-variant-numeric:tabular-nums}
+.pz .pz-engine progress {display:block;margin:7px 0 5px;appearance:none}
+.pz .pz-engine progress:indeterminate {background:linear-gradient(100deg,var(--light) 30%,color-mix(in srgb,var(--blue) 40%,transparent) 50%,var(--light) 70%) 100% 0/300% 100%}
+.pz .pz-engine progress:indeterminate::-webkit-progress-bar {background:transparent}
+@keyframes pz-wait {to {background-position:0 0}}
+@media (prefers-reduced-motion:no-preference) {
+  .pz .pz-engine progress:indeterminate {animation:pz-wait 1.8s linear infinite}
+}
+.pz .pz-engine label {color:var(--muted)}
 .pz .pz-engine .pz-btn {color:var(--accent)}
 .pz .pz-engine .pz-install {background:var(--blue);border-color:transparent;color:white}
 .pz .pz-engine .pz-install:not(:disabled):hover {background:#3556c4;color:white}

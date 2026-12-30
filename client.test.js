@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 
 // Run the shipped factory and its mount effects without requiring a DSH install.
 async function mount(t, loopback = true, status = {}) {
-  const slots = new Map(), calls = [], cleanup = []
+  const slots = new Map(), calls = [], requests = [], cleanup = []
   let bundle, locale, contribution
   const code = await readFile(new URL('./client.js', import.meta.url), 'utf8')
   runInNewContext(code, { window: { __ModuleLoader__: { load: entry => { bundle = entry } } }, setTimeout, clearTimeout })
@@ -24,7 +24,9 @@ async function mount(t, loopback = true, status = {}) {
     get(key) {
       assert.equal(key, 'remote.pdf2zh')
       return { async dispatch(text) {
-        const { action } = JSON.parse(text)
+        const request = JSON.parse(text)
+        requests.push(request)
+        const { action } = request
         calls.push(action)
         return { ok: true, value: { data: action === 'models' ? [{ provider:'sample', id:'test', name:'Test' }] : { status: 'stopped', docs: [], jobs: [], ...status } } }
       } }
@@ -35,7 +37,7 @@ async function mount(t, loopback = true, status = {}) {
     },
   })
   t.after(() => cleanup.forEach(fn => fn?.()))
-  return { slots, calls, contribution }
+  return { slots, calls, contribution, requests }
 }
 
 test('register a global PDF panel and a matching sidebar entry without starting Python', async t => {
@@ -67,7 +69,7 @@ test('non-loopback clients cannot browse the local library', async t => {
 
 // Walk the built JSX with the lightweight React stub, not the source text.
 function findElement(tree, type) {
-  if (tree?.type?.name === type) return tree
+  if (tree?.type === type || tree?.type?.name === type) return tree
   for (const child of tree?.children ?? []) {
     const found = findElement(child, type)
     if (found) return found
@@ -104,4 +106,52 @@ test('an old backend without engine status offers a restart hint and a working r
   const updated = findElement(panel(), 'EngineSetup')
   assert.equal(findElement(updated.type(updated.props), 'Button').children[0], '安装翻译引擎')
   assert(!calls.includes('install'))
+})
+
+test('the install picker shares its selection and sends only a package index ID on click', async t => {
+  const { slots, requests } = await mount(t, true, { engine: { ready: false, indexes: ['default', 'pypi', 'aliyun'] } })
+  const panel = slots.get('main').component
+  panel()
+  await setImmediate()
+  const render = () => {
+    const setup = findElement(panel(), 'EngineSetup')
+    return setup.type(setup.props)
+  }
+  const picker = findElement(render(), 'select')
+  assert.equal(picker.props.value, 'default')
+  picker.props.onChange({ target: { value: 'aliyun' } })
+  assert.equal(findElement(render(), 'select').props.value, 'aliyun')
+  assert(!requests.some(x => x.action === 'install'))
+  await findElement(render(), 'Button').props.onClick()
+  assert.deepEqual(requests.find(x => x.action === 'install'), { action: 'install', index: 'aliyun' })
+})
+
+test('the setup bar distinguishes file bytes, unknown lengths, package counts and verification', async t => {
+  const { slots } = await mount(t, true, { engine: { ready: false, stage: 'packages' } })
+  const panel = slots.get('main').component
+  panel()
+  await setImmediate()
+  const setup = findElement(panel(), 'EngineSetup')
+  const render = (progress, stage = 'packages') => setup.type({ state: { engine: { stage, progress, index: 'aliyun' } } })
+  const file = { phase: 'download', name: 'pymupdf', done: 1048576, total: 4194304 }
+  const download = render(file)
+  const bar = findElement(download, 'progress')
+  assert.equal(bar.props.value, file.done)
+  assert.equal(bar.props.max, file.total)
+  assert.match(bar.props['aria-valuetext'], /当前文件：1.0 MB \/ 4.0 MB.*阿里云/)
+  assert.match(JSON.stringify(download), /pymupdf.*25/)
+  assert.equal(findElement(download, 'Button').children[0], '取消安装')
+  assert(!findElement(download, 'select'))
+  const installing = render({ phase: 'install', done: 29, total: 100 })
+  assert.equal(findElement(installing, 'progress').props.value, 29)
+  assert.match(JSON.stringify(installing), /已安装 29 \/ 100 个包/)
+  for (const [view, label] of [[render({ ...file, total: 0 }), /已下载 1.0 MB/],
+    [render({ phase: 'cached', name: 'numpy' }), /读取缓存/],
+    [render({ phase: 'resolve', count: 8, name: 'scipy' }), /已识别 8 个包/],
+    [render(file, 'verify'), /正在验证/]]) {
+    assert.equal(findElement(view, 'progress').props.value, undefined)
+    assert.match(JSON.stringify(view), label)
+    assert.doesNotMatch(JSON.stringify(view), /%/)
+  }
+  assert(!findElement(render(file, null), 'progress'))
 })
