@@ -10,7 +10,7 @@ Translate PDFs in the DeepSeek Harness (DSH) sidebar with your configured text m
 
 [Library](screenshots/library.png) · [Queue and history](screenshots/tasks.png) — screenshots use sample documents.
 
-## Install v0.5.0-rc.2 on Windows x64 and Linux (release candidate)
+## Install v0.5.0-rc.3 on Windows x64 and Linux (release candidate)
 
 > **Package name conflict:** `zc1378273677-create/dsh-pdf2zh` provides the Translate PDF sidebar. The separate `yeahlvy/dsh-pdf2zh` project provides a `pdf2zh` tool under the same package name. Check the owner in the download URL and use separate DSH profiles if you need both.
 
@@ -21,7 +21,7 @@ On Windows, use [Python 3.12 x64](https://www.python.org/downloads/windows/) and
 1. In DSH Desktop, open **Plugins → Add plugin**, paste the URL below, then install and enable the plugin. After an upgrade, quit DSH completely from the system tray and reopen it. Use the `.tgz` asset rather than GitHub's source archive.
 
    ```text
-   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.2/dsh-pdf2zh-0.5.0-rc.2.tgz
+   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.3/dsh-pdf2zh-0.5.0-rc.3.tgz
    ```
 
 2. Open **Translate PDF**. Choose a **Package index** and click **[Install engine](screenshots/install.png)** in the banner below the tabs or in **Service settings**. Only this explicit action downloads the engine and Python dependencies. The installer checks the SHA-256 of the [pinned PDFMathTranslate-next wheel](engine/upstream.json), applies the bundled adapter in its own virtual environment and checks imports. Keep DSH running. You can cancel and retry.
@@ -34,10 +34,10 @@ On Windows, use [Python 3.12 x64](https://www.python.org/downloads/windows/) and
 For `dsh web` only, you can instead install from the command line and restart the web host. Desktop uses a separate profile.
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.2/dsh-pdf2zh-0.5.0-rc.2.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.3/dsh-pdf2zh-0.5.0-rc.3.tgz
 ```
 
-If the banner is missing after upgrading to v0.5.0-rc.2, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
+If the banner is missing after upgrading to v0.5.0-rc.3, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
 
 If setup fails, check Git and Python on the host's `PATH`, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. The installer ignores user pip configuration and does not modify system Python.
 
