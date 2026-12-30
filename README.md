@@ -10,31 +10,33 @@
 
 [查看文库](screenshots/library.png) · [查看任务队列](screenshots/tasks.png)（截图使用示例数据）
 
-## 安装 v0.4.0
+## 安装 v0.4.1
 
 > **同名插件提醒：** 本项目是 `zc1378273677-create/dsh-pdf2zh`，提供「PDF 翻译」侧栏。`yeahlvy/dsh-pdf2zh` 是另一个提供 `pdf2zh` 工具的项目。两者使用相同的包名，请核对链接中的仓库所有者，并使用不同的 DSH 配置（profile）安装。
 
 支持 **Linux 本机 DSH**，宿主需提供 `node:sqlite`、桌面面板及可用的文本模型。翻译需要 **Git** 和 **Python 3.10–3.13**（推荐 3.12，须包含 `venv` 和 `ensurepip`），建议预留至少 3 GB 空间。部分系统需单独安装 `python3-venv`。不需要手动克隆翻译引擎、打补丁或编译插件。
 
-1. 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下面的安装包链接，安装并启用。按宿主提示重启。请使用 `.tgz`，不要使用 GitHub 自动生成的 Source code 压缩包。
+1. 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下面的安装包链接，安装并启用。**从旧版升级时，请从系统托盘完全退出 DSH 后重开。**请使用 `.tgz`，不要使用 GitHub 自动生成的 Source code 压缩包。
 
    ```text
-   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.0/dsh-pdf2zh-0.4.0.tgz
+   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.1/dsh-pdf2zh-0.4.1.tgz
    ```
 
-2. 在左侧「PDF 翻译」点击 **安装翻译引擎**。插件只在点击后才从 PyPI 下载引擎和依赖，校验引擎安装包的 SHA-256，在独立虚拟环境内应用内置补丁并验证导入。安装可取消、重试；请保持 DSH 运行。浏览文库和上传、导出无需安装引擎。
+2. 在左侧打开「PDF 翻译」，点击标签栏下方、文件上传区上方浅蓝色提示条右侧的 **[安装翻译引擎](screenshots/install.png)**，也可从右上角「服务设置」安装。插件只在点击后才从 PyPI 下载引擎和依赖，校验引擎安装包的 SHA-256，在独立虚拟环境内应用内置补丁并验证导入。安装可取消、重试；请保持 DSH 运行。浏览文库和上传、导出无需安装引擎。
 3. 选择一份 PDF、目标语言和 DSH 模型，建议先试译第 1 页。首次启动还可能下载 BabelDOC 字体和版面模型。
 
 使用 `dsh web` 的用户也可执行以下命令，然后重启对应的宿主。`web` 与桌面端不是同一个配置，桌面端请使用上面的插件页面。
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.0/dsh-pdf2zh-0.4.0.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.1/dsh-pdf2zh-0.4.1.tgz
 ```
 
 ### 安装位置与排错
 
-- 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-2.10.2-1/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
-- 安装器只接受预编译的 Python 包，固定 `pdf2zh-next==2.10.2`，其余依赖由 pip 解析。可通过 `PIP_INDEX_URL` 指定可信 PyPI 镜像；不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
+**看不到安装按钮？** 如果从旧版切换到 v0.4.1，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
+
+- 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-<上游版本>-<适配修订号>/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
+- 安装器只接受预编译的 Python 包，[锁定 PDFMathTranslate-next 版本及校验值](engine/upstream.json)，其余依赖由 pip 解析。可通过 `PIP_INDEX_URL` 指定可信 PyPI 镜像；不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
 - 原有源码链接安装仍可用：若插件实际位于含 DSH 适配的引擎仓库 `integrations/dsh/` 下，并且已有 `.venv`，则继续使用该引擎根目录。**不要同时启用两份插件**。切换到 Release 前，请先在旧插件中导入需要的历史译文，再停用旧插件；新版继续使用同一用户的文库，不会自动搜索其他仓库。
 
 ## 日常使用
@@ -74,28 +76,18 @@ curl --fail --unix-socket "$HOME/.cache/pdf2zh-dsh/chat.sock" http://localhost/v
 
 ## 开发与源码适配
 
-`client.js` 是随包分发的面板。修改 `panel.jsx` 或 `panel.css` 后在插件根目录执行以下命令，将重新生成的 `client.js` 一起提交。Node.js 测试只用临时文库和模拟模型，不会安装引擎。
+[构建、跟进 PDFMathTranslate-next 和发布新版本](BUILD.md) · [引擎版本锁](engine/upstream.json)
 
 ```sh
-# Node.js 24
-npm install --ignore-scripts
+# Linux，Node.js 24，Python 3.12，Git
+npm ci --ignore-scripts
 npm run build
 npm test
-npm pack --dry-run
+python3 scripts/upstream.py check  # 只查询，不自动更新或安装
+npm run package                   # 输出 dist/*.tgz 和 dist/SHA256SUMS
 ```
 
-需要修改 Python 适配时，才需要以下源码环境。请在新目录操作，不要对已经适配的引擎重复应用补丁。
-
-```sh
-git clone --branch v2.10.2 --depth 1 https://github.com/PDFMathTranslate-next/PDFMathTranslate-next.git pdf2zh-engine
-cd pdf2zh-engine
-git clone https://github.com/zc1378273677-create/dsh-pdf2zh.git integrations/dsh
-git apply integrations/dsh/engine/pdf2zh-next-v2.10.2.patch
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -e . pytest
-.venv/bin/python -m pytest tests/test_dsh*.py
-realpath integrations/dsh  # 在 DSH 中按目录链接此路径
-```
+在插件源码仓库运行以上命令。只修改界面时，提交 `panel.jsx`、`panel.css` 和重新构建的 `client.js`，无需升级引擎。完整发布验证请运行 `npm run package -- --test-engine`。
 
 ## 许可
 

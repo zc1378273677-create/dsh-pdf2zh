@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
 export const pluginDir = dirname(realpathSync(fileURLToPath(import.meta.url)))
+const pin = JSON.parse(readFileSync(join(pluginDir, 'engine/upstream.json'), 'utf8'))
 const interpreters = ['python3.12', 'python3.13', 'python3.11', 'python3.10', 'python3']
 const stages = new Set(['directory', 'git', 'venv', 'packages', 'patch', 'verify'])
 
@@ -18,7 +19,7 @@ export class Engine {
     this.source = plugin === join(project, 'integrations/dsh') &&
       existsSync(join(project, 'pdf2zh_next/translator/translator_impl/dsh.py')) &&
       existsSync(join(project, '.venv/bin/python'))
-    this.root = this.source ? project : join(dataDir, 'engine-2.10.2-1')
+    this.root = this.source ? project : join(dataDir, `engine-${pin.version}-${pin.revision}`)
   }
 
   get installed() {

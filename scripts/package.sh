@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# npm run package [-- --test-engine]; the release workflow uses the same path.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ( $# == 1 && $1 != --test-engine ) ]]; then
+  echo 'Usage: npm run package [-- --test-engine]' >&2
+  exit 2
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+asset="dsh-pdf2zh-$(node -p "require('./package.json').version").tgz"
+node build.mjs
+node --test *.test.js
+python3 scripts/upstream.py verify
+node "$npm_execpath" pack --silent --ignore-scripts --pack-destination "$work"
+(
+  cd "$work"
+  tar -xzf "$asset"
+  sha256sum "$asset" > SHA256SUMS
+  cd package
+  node --input-type=module <<'JS'
+import { accessSync, readFileSync } from 'node:fs'
+import './index.js'
+import './launcher.js'
+import './studio.js'
+const pkg = JSON.parse(readFileSync('package.json'))
+const shots = JSON.parse(readFileSync('screenshots.json'))
+for (const file of [...Object.values(pkg.exports), pkg.dsh.bundle.patch, ...shots,
+  'service.js', 'worker.py', 'engine/install.py', 'engine/pdf2zh-next.patch']) accessSync(file)
+JS
+)
+if [[ ${1:-} == --test-engine ]]; then
+  bash scripts/test-engine.sh "$work/package"
+fi
+mkdir -p dist
+cp "$work/$asset" "$work/SHA256SUMS" dist/
+(cd dist && sha256sum -c SHA256SUMS)

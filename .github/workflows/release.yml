@@ -12,7 +12,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -21,29 +21,25 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check tag, notes and plugin
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check release metadata
         run: |
-          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
-          test -s "releases/$GITHUB_REF_NAME.md"
-          node --test *.test.js
-      - name: Pack and check the prebuilt plugin
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version"
+          for file in README.md README.en.md "releases/$GITHUB_REF_NAME.md"; do
+            grep -qF "/releases/download/v$version/dsh-pdf2zh-$version.tgz" "$file"
+          done
+      - name: Rebuild, test and verify the packaged adapter
         run: |
-          asset="dsh-pdf2zh-${GITHUB_REF_NAME#v}.tgz"
-          npm pack --ignore-scripts
-          tar -xzf "$asset" -C "$RUNNER_TEMP"
-          (
-            cd "$RUNNER_TEMP/package"
-            node -e "Promise.all(['index','launcher','studio'].map(name => import('./'+name+'.js')))"
-            node -e "for (const path of require('./screenshots.json')) require('fs').accessSync(path)"
-            for file in client.js cordis.patch.yml service.js worker.py engine/install.py engine/pdf2zh-next-v2.10.2.patch; do
-              test -s "$file"
-            done
-          )
-          sha256sum "$asset" > SHA256SUMS
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run package -- --test-engine
+          git diff --exit-code -- client.js
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "dsh-pdf2zh $GITHUB_REF_NAME" --notes-file "releases/$GITHUB_REF_NAME.md" \
-            "dsh-pdf2zh-${GITHUB_REF_NAME#v}.tgz" SHA256SUMS
+            "dist/dsh-pdf2zh-${GITHUB_REF_NAME#v}.tgz" dist/SHA256SUMS

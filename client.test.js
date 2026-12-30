@@ -5,14 +5,16 @@ import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
 
 // Run the shipped factory and its mount effects without requiring a DSH install.
-async function mount(t, loopback = true) {
+async function mount(t, loopback = true, status = {}) {
   const slots = new Map(), calls = [], cleanup = []
   let bundle, locale, contribution
   const code = await readFile(new URL('./client.js', import.meta.url), 'utf8')
   runInNewContext(code, { window: { __ModuleLoader__: { load: entry => { bundle = entry } } }, setTimeout, clearTimeout })
+  let rendered = false
   const react = {
     createElement: (type, props, ...children) => ({ type, props, children }),
-    useEffect: fn => fn(), useSyncExternalStore: (_, snapshot) => snapshot(),
+    useEffect(fn) { if (!rendered) { rendered = true; fn() } },
+    useSyncExternalStore: (_, snapshot) => snapshot(),
   }
   const plugin = bundle.factory(id => id === 'react' ? react : {})
   plugin.apply({
@@ -24,7 +26,7 @@ async function mount(t, loopback = true) {
       return { async dispatch(text) {
         const { action } = JSON.parse(text)
         calls.push(action)
-        return { ok: true, value: { data: action === 'models' ? [{ provider:'sample', id:'test', name:'Test' }] : { status: 'stopped', docs: [], jobs: [] } } }
+        return { ok: true, value: { data: action === 'models' ? [{ provider:'sample', id:'test', name:'Test' }] : { status: 'stopped', docs: [], jobs: [], ...status } } }
       } }
     },
     slots: {
@@ -61,4 +63,45 @@ test('non-loopback clients cannot browse the local library', async t => {
   slots.get('main').component()
   await setImmediate()
   assert.deepEqual(calls, [])
+})
+
+// Walk the built JSX with the lightweight React stub, not the source text.
+function findElement(tree, type) {
+  if (tree?.type?.name === type) return tree
+  for (const child of tree?.children ?? []) {
+    const found = findElement(child, type)
+    if (found) return found
+  }
+}
+
+test('a fresh panel exposes a working install action and does not install automatically', async t => {
+  const { slots, calls } = await mount(t, true, { engine: { ready: false } })
+  const panel = slots.get('main').component
+  panel()
+  await setImmediate()
+  const setup = findElement(panel(), 'EngineSetup')
+  const button = findElement(setup.type(setup.props), 'Button')
+  assert.equal(button.children[0], '安装翻译引擎')
+  assert(!calls.includes('install'))
+  await button.props.onClick()
+  assert.equal(calls.filter(action => action === 'install').length, 1)
+})
+
+test('an old backend without engine status offers a restart hint and a working recheck', async t => {
+  const status = {}
+  const { slots, calls } = await mount(t, true, status)
+  const panel = slots.get('main').component
+  panel()
+  await setImmediate()
+  const setup = findElement(panel(), 'EngineSetup')
+  const warning = setup.type(setup.props)
+  assert.match(JSON.stringify(warning), /完全退出 DSH/)
+  const button = findElement(warning, 'Button')
+  assert.equal(button.children[0], '重新检测')
+  status.engine = { ready: false }
+  button.props.onClick()
+  await setImmediate()
+  const updated = findElement(panel(), 'EngineSetup')
+  assert.equal(findElement(updated.type(updated.props), 'Button').children[0], '安装翻译引擎')
+  assert(!calls.includes('install'))
 })

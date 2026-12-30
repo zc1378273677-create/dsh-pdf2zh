@@ -1,19 +1,20 @@
 """Install the DSH adapter in a private venv. stdout is the panel's stage stream."""
 
-import sys
-
 import fcntl
 import hashlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
-VERSION = "2.10.2"
-WHEEL_SHA256 = "20faba1312a837a3c70f95aec9e148614181917bb739f813b49c9e6590893376"
-PATCH = Path(__file__).with_name(f"pdf2zh-next-v{VERSION}.patch")
+ENGINE = Path(__file__).resolve().parent
+PIN = json.loads((ENGINE / "upstream.json").read_text())
+VERSION = PIN["version"]
+PATCH = ENGINE / "pdf2zh-next.patch"
 
 
 def stage(name):
@@ -21,6 +22,9 @@ def stage(name):
 
 
 def install(root):
+    stage("patch")
+    if hashlib.sha256(PATCH.read_bytes()).hexdigest() != PIN["patchSha256"]:
+        sys.exit("Unexpected adapter checksum")
     stage("git")
     if not shutil.which("git"):
         sys.exit("Git is required to apply the bundled adapter.")
@@ -68,7 +72,7 @@ def install(root):
             "-d", temp, f"pdf2zh-next=={VERSION}",
         )
         wheel = Path(temp) / f"pdf2zh_next-{VERSION}-py3-none-any.whl"
-        if hashlib.sha256(wheel.read_bytes()).hexdigest() != WHEEL_SHA256:
+        if hashlib.sha256(wheel.read_bytes()).hexdigest() != PIN["wheelSha256"]:
             sys.exit("Unexpected pdf2zh-next wheel checksum")
         run(*pip, "install", "--only-binary=:all:", wheel)
 

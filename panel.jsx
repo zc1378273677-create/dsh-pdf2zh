@@ -59,7 +59,8 @@ function createStore(ctx, t) {
   const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn) }
   const snapshot = () => state
   const set = patch => { state = { ...state, ...patch }; for (const fn of listeners) fn() }
-  const remote = ctx.remote.$mount(contribution).then(() => ctx.get('remote.pdf2zh')).catch(() => null)
+  const mount = () => ctx.remote.$mount(contribution).then(() => true, () => false)
+  let mounted = mount()
   let timer, noticeTimer, disposed = false, serial = Promise.resolve()
   ctx.effect(() => () => { disposed = true; clearTimeout(timer); clearTimeout(noticeTimer) })
   function notify(message, isError = false) {
@@ -69,7 +70,10 @@ function createStore(ctx, t) {
   }
   async function call(action, args = {}) {
     if (!ctx.remote.$host.isLoopback) throw Error('denied')
-    const api = await remote
+    // A failed mount or a replaced service must not poison the reconnect button.
+    mounted ??= mount()
+    if (!await mounted) { mounted = null; throw Error('connection') }
+    const api = ctx.get('remote.pdf2zh')
     const result = await api?.dispatch(JSON.stringify({ ...args, action }))
     if (!result?.ok) throw Error('connection')
     if (result.value.error) throw Error(result.value.error)
@@ -85,13 +89,17 @@ function createStore(ctx, t) {
         const previous = state.jobs.filter(active)
         const completed = next.jobs?.find(j => previous.some(p => p.id === j.id) && ['done', 'failed'].includes(j.status))
         if (state.engine?.stage && next.engine?.ready) notify(t('翻译引擎已安装，可以开始翻译了', 'Engine installed. You can now translate.'))
-        set({ ...next, disconnected: false })
+        // Older hosts can survive an in-place upgrade. Never keep a previous
+        // ready flag when the service no longer reports its engine state.
+        set({ ...next, engine: next.engine ?? null, disconnected: false, denied: false })
         if (completed) {
           const label = state.docs.find(d => d.id === completed.doc)?.name || 'PDF'
           const failed = completed.status === 'failed'
           notify(`${label} · ${failed ? t('翻译失败', 'Failed') : t('翻译完成', 'Translated')}`, failed)
         }
-      } catch { set({ disconnected: true, revision: null }) }
+      } catch (error) {
+        set({ disconnected: true, denied: error.message === 'denied', revision: null, engine: null })
+      }
       if (!disposed && (state.engine?.stage || state.jobs.some(active) || ['starting', 'running', 'ready'].includes(state.status))) {
         timer = setTimeout(sync, state.disconnected || state.status === 'ready' ? 5000 : 950)
       }
@@ -221,7 +229,22 @@ function apply(ctx) {
       <div className="pz-row"><strong className="pz-elide">{title}</strong><Button className="ghost" icon="x" title={t('关闭','Close')} onClick={close}/></div>{children}<Notice/>
     </dialog>
   }
-  function EngineSetup({ engine }) {
+  function EngineSetup({ state: s }) {
+    const { engine } = s
+    const refresh = () => { store.sync(); store.loadModels() }
+    if (!engine || engine.ready) {
+      const checking = engine === undefined
+      const label = engine?.ready ? t('翻译引擎已安装', 'Translation engine installed')
+        : checking ? t('正在检查翻译引擎…', 'Checking translation engine…')
+        : s.disconnected ? problem(s.denied ? 'denied' : 'connection')
+        : t('后台未返回翻译引擎状态', 'Engine status unavailable')
+      return <div className="pz-msg pz-row pz-wrap pz-engine">
+        <div className="pz-grow" role="status"><strong>{label}</strong>
+          {!checking && !engine?.ready && !s.denied && <small>{t('升级后请从系统托盘完全退出 DSH，再重新打开「PDF 翻译」安装翻译引擎。', 'After updating, quit DSH completely from the system tray, then reopen Translate PDF to install the engine.')}</small>}
+        </div>
+        <Button icon="refresh" onClick={refresh}>{s.disconnected ? t('重新连接','Reconnect') : t('重新检测','Check again')}</Button>
+      </div>
+    }
     const { stage, error } = engine
     const steps = {
       python: t('正在查找 Python…', 'Looking for Python…'),
@@ -249,7 +272,7 @@ function apply(ctx) {
         {error && <small className="pz-warn">{failures[error] || problem('operation')}</small>}
       </div>
       {stage ? <Button onClick={()=>perform(()=>run('cancelInstall'))}>{t('取消安装','Cancel install')}</Button>
-        : <Button icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install'))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>}
+        : <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install'))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>}
     </div>
   }
   function Service({ state: s }) {
@@ -263,6 +286,7 @@ function apply(ctx) {
       <Button icon="settings" className="ghost" title={t('服务设置','Service settings')} onClick={() => toggle(true)}/>
       {open && <Dialog title={t('翻译服务','Translation service')} close={() => toggle(false)}>
         <div className="pz-row"><Badge status={s.status}/><Button icon="refresh" disabled={busy || s.disconnected} onClick={() => control('restart')}>{t('重新启动','Restart')}</Button></div>
+        <EngineSetup state={s}/>
         <label className="pz-row">{t('空闲后自动停止','Stop when idle')}<select value={s.idle} onChange={e => perform(() => run('idle', { minutes: Number(e.target.value) }))}>
           {[5,15,30,60,0].map(v => <option key={v} value={v}>{v ? `${v} ${t('分钟','min')}` : t('从不','Never')}</option>)}
         </select></label>
@@ -609,8 +633,7 @@ function apply(ctx) {
             {text}{key==='jobs' && count>0 && <span>{count}</span>}
           </button>)}
         </nav>
-        {s.disconnected ? <div className="pz-row pz-msg pz-warn">{problem('connection')}<Button onClick={()=>store.sync()}>{t('重新连接','Reconnect')}</Button></div> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
-        {!s.disconnected && s.engine && !s.engine.ready && <EngineSetup engine={s.engine}/>}
+        {!s.engine?.ready ? <EngineSetup state={s}/> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
         {s.saved && !doc && <Saved path={s.saved}/>}
         {s.tab === 'home' && <><div className="pz-columns"><FilePicker state={s}/><Settings state={s}/></div><Recent state={s}/></>}
         {s.tab === 'library' && <LibraryView state={s}/>}

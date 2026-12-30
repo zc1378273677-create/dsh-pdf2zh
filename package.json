@@ -1,6 +1,6 @@
 {
   "name": "dsh-pdf2zh",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Local PDF translation workbench, library and task queue for DSH",
   "repository": {
     "type": "git",
@@ -10,8 +10,8 @@
   "private": true,
   "files": [
     "index.js", "service.js", "client.js", "catalog.js", "launcher.js", "library.js", "studio.js",
-    "engine.js", "engine/install.py", "engine/pdf2zh-next-v2.10.2.patch", "worker.py", "cordis.patch.yml",
-    "README.en.md", "screenshots.json", "screenshots/*.png"
+    "engine.js", "engine/install.py", "engine/upstream.json", "engine/pdf2zh-next.patch", "worker.py", "cordis.patch.yml",
+    "README.en.md", "BUILD.md", "screenshots.json", "screenshots/*.png"
   ],
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -37,5 +37,9 @@
   "peerDependencies": { "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.4 || ^0.4.0-rc.1" },
   "peerDependenciesMeta": { "@deepseek-ai/dsh-typert-protocol": { "optional": true } },
   "devDependencies": { "typescript": "5.9.3" },
-  "scripts": { "build": "node build.mjs", "test": "node --test *.test.js" }
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test *.test.js",
+    "package": "bash scripts/package.sh"
+  }
 }

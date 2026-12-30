@@ -8,3 +8,4 @@ __pycache__/
 *.log
 pdf2zh_files/
 *.pdf
+dist/
