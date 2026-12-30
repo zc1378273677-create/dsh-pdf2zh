@@ -2,6 +2,10 @@
   "name": "dsh-pdf2zh",
   "version": "0.3.1",
   "description": "Local PDF translation workbench, library and task queue for DSH",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zc1378273677-create/dsh-pdf2zh.git"
+  },
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",

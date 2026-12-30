@@ -6,13 +6,12 @@
 
 本仓库包含 DSH 插件和 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) v2.10.2 的 DSH 适配补丁。插件通过相对路径查找引擎，**不能只克隆插件就直接翻译**。下文的「引擎根目录」指包含 `pdf2zh_next/` 和 `.venv/` 的目录。
 
-首次安装请在一个新目录下执行，输入本插件的 Git 克隆地址（也可输入本地插件仓库的绝对路径）：
+首次安装请在一个新目录下执行：
 
 ```bash
-read -rp 'dsh-pdf2zh 克隆地址: ' PLUGIN_URL
 git clone --branch v2.10.2 --depth 1 https://github.com/PDFMathTranslate-next/PDFMathTranslate-next.git pdf2zh-engine
 cd pdf2zh-engine
-git clone "$PLUGIN_URL" integrations/dsh
+git clone https://github.com/zc1378273677-create/dsh-pdf2zh.git integrations/dsh
 git apply integrations/dsh/engine/pdf2zh-next-v2.10.2.patch
 ```
 
