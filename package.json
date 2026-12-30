@@ -1,12 +1,18 @@
 {
   "name": "dsh-pdf2zh",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Local PDF translation workbench, library and task queue for DSH",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zc1378273677-create/dsh-pdf2zh.git"
   },
+  "keywords": ["dsh-plugin", "pdf", "translation", "pdf2zh"],
   "private": true,
+  "files": [
+    "index.js", "service.js", "client.js", "catalog.js", "launcher.js", "library.js", "studio.js",
+    "engine.js", "engine/install.py", "engine/pdf2zh-next-v2.10.2.patch", "worker.py", "cordis.patch.yml",
+    "README.en.md", "screenshots.json", "screenshots/*.png"
+  ],
   "license": "AGPL-3.0-only",
   "type": "module",
   "main": "./index.js",

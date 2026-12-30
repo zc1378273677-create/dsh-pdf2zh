@@ -1,11 +1,7 @@
 import { spawn } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-
-// Local DSH installations link the plugin directory into the desktop profile.
-const project = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), '../..')
 
 async function probe(port) {
   try {
@@ -25,9 +21,10 @@ async function probe(port) {
 }
 
 function start(root, port) {
+  if (!root || !(existsSync(join(root, 'pdf2zh_next/main.py')) || existsSync(join(root, '.ready')))) return
   const executable = join(root, '.venv/bin/pdf2zh_next')
-  if (!existsSync(join(root, 'pdf2zh_next/main.py')) || !existsSync(executable)) return
-  const env = { ...process.env, GRADIO_ANALYTICS_ENABLED: 'False' }
+  if (!existsSync(executable)) return
+  const env = { ...process.env, PYTHONPATH: root, GRADIO_ANALYTICS_ENABLED: 'False' }
   for (const key of ['no_proxy', 'NO_PROXY']) env[key] = `127.0.0.1,localhost,${env[key] ?? ''}`
   return spawn(executable, [
     '--gui', '--dsh', '--no-browser', '--ui-lang', 'zh', '--server-port', String(port),
@@ -51,7 +48,7 @@ function defaultBrowser(url) {
   })
 }
 
-export function createLauncher(root = project, port = 7860, openBrowser = defaultBrowser) {
+export function createLauncher(root, port = 7860, openBrowser = defaultBrowser) {
   let child, pending, opening
   let closed = false
 

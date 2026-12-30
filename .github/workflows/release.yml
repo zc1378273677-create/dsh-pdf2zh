@@ -1,0 +1,49 @@
+name: GitHub Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check tag, notes and plugin
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test -s "releases/$GITHUB_REF_NAME.md"
+          node --test *.test.js
+      - name: Pack and check the prebuilt plugin
+        run: |
+          asset="dsh-pdf2zh-${GITHUB_REF_NAME#v}.tgz"
+          npm pack --ignore-scripts
+          tar -xzf "$asset" -C "$RUNNER_TEMP"
+          (
+            cd "$RUNNER_TEMP/package"
+            node -e "Promise.all(['index','launcher','studio'].map(name => import('./'+name+'.js')))"
+            node -e "for (const path of require('./screenshots.json')) require('fs').accessSync(path)"
+            for file in client.js cordis.patch.yml service.js worker.py engine/install.py engine/pdf2zh-next-v2.10.2.patch; do
+              test -s "$file"
+            done
+          )
+          sha256sum "$asset" > SHA256SUMS
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "dsh-pdf2zh $GITHUB_REF_NAME" --notes-file "releases/$GITHUB_REF_NAME.md" \
+            "dsh-pdf2zh-${GITHUB_REF_NAME#v}.tgz" SHA256SUMS

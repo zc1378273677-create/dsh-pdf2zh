@@ -84,6 +84,7 @@ function createStore(ctx, t) {
         if (disposed) return
         const previous = state.jobs.filter(active)
         const completed = next.jobs?.find(j => previous.some(p => p.id === j.id) && ['done', 'failed'].includes(j.status))
+        if (state.engine?.stage && next.engine?.ready) notify(t('翻译引擎已安装，可以开始翻译了', 'Engine installed. You can now translate.'))
         set({ ...next, disconnected: false })
         if (completed) {
           const label = state.docs.find(d => d.id === completed.doc)?.name || 'PDF'
@@ -91,7 +92,7 @@ function createStore(ctx, t) {
           notify(`${label} · ${failed ? t('翻译失败', 'Failed') : t('翻译完成', 'Translated')}`, failed)
         }
       } catch { set({ disconnected: true, revision: null }) }
-      if (!disposed && (state.jobs.some(active) || ['starting', 'running', 'ready'].includes(state.status))) {
+      if (!disposed && (state.engine?.stage || state.jobs.some(active) || ['starting', 'running', 'ready'].includes(state.status))) {
         timer = setTimeout(sync, state.disconnected || state.status === 'ready' ? 5000 : 950)
       }
     })
@@ -186,7 +187,7 @@ function apply(ctx) {
     provider: t('请检查 DSH 中的模型、提供商登录和额度', 'Check your DSH model, provider account and quota.'),
     rates: t('并发数和每秒请求上限应在 1–32 之间', 'Concurrency and QPS must be between 1 and 32.'),
     browser: t('无法启动默认浏览器，请打开 http://127.0.0.1:7860/', 'Open http://127.0.0.1:7860/ in your browser.'),
-    missing: t('未找到项目 .venv，请先安装 Python 依赖', 'Install the project .venv first.'),
+    missing: t('请先在 PDF 翻译面板安装翻译引擎', 'Install the engine in the Translate PDF panel first.'),
     denied: t('仅限本机 DSH 所有者使用', 'Local DSH owner only.'),
     pages: t('请检查页码，例如 1-3,5，且不要超过文档页数', 'Check page numbers and ranges, e.g. 1-3,5.'),
     languages: t('请选择不同的源语言和目标语言', 'Select two different languages.'),
@@ -196,7 +197,7 @@ function apply(ctx) {
     interrupted: t('上次退出时中断，可手动重试', 'Interrupted on exit. Retry manually.'),
     scan: t('检测到扫描件，请在高级设置开启扫描件兼容', 'Try scan compatibility in advanced settings.'),
     translation: t('翻译未完成，请检查文档和模型后重试', 'Check the document and model, then retry.'),
-    startup: t('启动失败，请检查 .venv、网络与模型资源', 'Check .venv, network and model assets.'),
+    startup: t('启动失败，请检查 Python 环境、网络与模型资源', 'Check Python, network and model assets.'),
     worker: t('翻译进程意外退出，请检查可用内存后重试', 'Worker exited. Check available memory.'),
     missingDoc: t('未找到文档或对应文件', 'File or version not found.'),
     port: t('7860 端口已被其他服务占用', 'Port 7860 is already in use.'),
@@ -220,10 +221,41 @@ function apply(ctx) {
       <div className="pz-row"><strong className="pz-elide">{title}</strong><Button className="ghost" icon="x" title={t('关闭','Close')} onClick={close}/></div>{children}<Notice/>
     </dialog>
   }
+  function EngineSetup({ engine }) {
+    const { stage, error } = engine
+    const steps = {
+      python: t('正在查找 Python…', 'Looking for Python…'),
+      directory: t('正在准备安装目录…', 'Preparing the installation directory…'),
+      git: t('正在检查 Git…', 'Checking Git…'),
+      venv: t('正在创建独立 Python 环境…', 'Creating a private Python environment…'),
+      packages: t('正在下载并安装 PDFMathTranslate 和依赖…', 'Downloading and installing PDFMathTranslate and dependencies…'),
+      patch: t('正在应用 DSH 补丁…', 'Applying the DSH adapter…'),
+      verify: t('正在验证翻译引擎…', 'Verifying the engine…'),
+    }
+    const failures = {
+      python: t('未找到兼容的 Python，请安装 Python 3.10–3.13 并重启 DSH。', 'Install Python 3.10–3.13 and restart DSH.'),
+      directory: t('请检查安装目录权限，并确保没有其他安装正在运行。', 'Check directory permissions and make sure no other install is running.'),
+      git: t('未找到 Git，请安装 Git 并重启 DSH。', 'Install Git and restart DSH.'),
+      venv: t('无法创建环境，请检查 Python 的 venv、ensurepip 和可用空间。', 'Check Python venv, ensurepip and free space.'),
+      packages: t('请检查 PyPI 连接和可用空间；若缺少预编译包，请改用 Python 3.12。', 'Check PyPI access and free space. Try Python 3.12 if wheels are unavailable.'),
+      patch: t('DSH 补丁应用失败，请检查 Git 和插件版本。', 'Could not apply the adapter. Check Git and the plugin version.'),
+      verify: t('引擎验证失败，请检查 Python 依赖后重试。', 'Engine verification failed. Check Python dependencies and retry.'),
+    }
+    return <div className="pz-msg pz-row pz-wrap pz-engine">
+      <div className="pz-grow" role="status">
+        <strong>{steps[stage] || (error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating'))}</strong>
+        {stage ? <small>{t('可能需要几分钟。请保持 DSH 运行，期间仍可使用文库。', 'This may take a few minutes. Keep DSH running. You can still use the library.')}</small>
+          : <small>{t('需要 Python 3.10–3.13（含 venv）和 Git。将从 PyPI 下载依赖，安装到独立环境，不修改系统 Python。', 'Requires Python 3.10–3.13 with venv and Git. Downloads dependencies from PyPI into a private environment without changing system Python.')}</small>}
+        {error && <small className="pz-warn">{failures[error] || problem('operation')}</small>}
+      </div>
+      {stage ? <Button onClick={()=>perform(()=>run('cancelInstall'))}>{t('取消安装','Cancel install')}</Button>
+        : <Button icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install'))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>}
+    </div>
+  }
   function Service({ state: s }) {
     const [open, toggle] = useState(false)
     const off = ['stopped','failed'].includes(s.status)
-    const busy = s.jobs.some(active)
+    const busy = !s.engine?.ready || s.jobs.some(active)
     const control = action => perform(async () => { await run(action); toggle(false) })
     return <div className="pz-inline">
       <Badge status={s.status}/>
@@ -399,7 +431,7 @@ function apply(ctx) {
         <div className="pz-options">{checked('tables', t('翻译表格','Translate tables'))}{checked('alternating', t('交替双语页','Alternating pages'))}{checked('ocr', t('扫描件兼容','Scan compatibility'))}{checked('ignoreCache', t('忽略翻译缓存','Ignore cache'))}</div></details>
       {!(o.mono || o.dual) && <small className="pz-warn">{problem('format')}</small>}
       {o.from===o.to && <small className="pz-warn">{problem('languages')}</small>}
-      <button className="pz-cta" onClick={queue} disabled={!hasModel || sending || blocked || s.disconnected || !!s.uploading || !s.selected.length || !(o.mono || o.dual) || o.from===o.to}>
+      <button className="pz-cta" onClick={queue} disabled={!s.engine?.ready || !hasModel || sending || blocked || s.disconnected || !!s.uploading || !s.selected.length || !(o.mono || o.dual) || o.from===o.to}>
         <Icon icon="play"/>{blocked?t('已在队列中','Already queued'):t('开始翻译','Translate')}{s.selected.length>1? ` (${s.selected.length})`:''}
       </button>
       {confirm && <Dialog title={t('文库中已有译文','Existing translations')} close={() => ask(false)}><p>{t('重新翻译会保留历史版本，可能再次消耗所选模型的额度。','Existing versions are kept. This may use additional model quota.')}</p><Button onClick={queue}>{t('继续翻译','Continue')}</Button></Dialog>}
@@ -578,6 +610,7 @@ function apply(ctx) {
           </button>)}
         </nav>
         {s.disconnected ? <div className="pz-row pz-msg pz-warn">{problem('connection')}<Button onClick={()=>store.sync()}>{t('重新连接','Reconnect')}</Button></div> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
+        {!s.disconnected && s.engine && !s.engine.ready && <EngineSetup engine={s.engine}/>}
         {s.saved && !doc && <Saved path={s.saved}/>}
         {s.tab === 'home' && <><div className="pz-columns"><FilePicker state={s}/><Settings state={s}/></div><Recent state={s}/></>}
         {s.tab === 'library' && <LibraryView state={s}/>}

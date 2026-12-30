@@ -1,13 +1,10 @@
 import { spawn } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { fileURLToPath } from 'node:url'
 import { defaultProvider } from './catalog.js'
+import { Engine, pluginDir } from './engine.js'
 import { check, Library, rates, UserError } from './library.js'
 
-const here = dirname(realpathSync(fileURLToPath(import.meta.url)))
-const project = resolve(here, '../..')
 const languages = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'it', 'pt', 'ar']
 
 function settings(input, defaults) {
@@ -25,10 +22,11 @@ function settings(input, defaults) {
   return options
 }
 
-function startWorker() {
+function startWorker({ root: project, source, installed }) {
+  check(installed, 'missing')
   const python = join(project, '.venv/bin/python')
-  check(existsSync(python) && existsSync(join(project, 'pdf2zh_next/main.py')), 'missing')
-  return spawn(python, ['-u', join(here, 'worker.py')], {
+  const flags = source ? ['-u'] : ['-I', '-u']
+  return spawn(python, [...flags, join(pluginDir, 'worker.py')], {
     cwd: project, detached: true, stdio: ['pipe', 'ignore', 'ignore', 'pipe'],
     env: { ...process.env, PYTHONUTF8: '1', PYTHONPATH: project, GRADIO_ANALYTICS_ENABLED: 'False' },
   })
@@ -43,7 +41,8 @@ export class Studio {
   current = null
   child = null
   serial = Promise.resolve()
-  constructor({ library = new Library(), models, spawnWorker = startWorker } = {}) {
+  constructor({ library = new Library(), models, engine = new Engine(library.root), spawnWorker = startWorker } = {}) {
+    this.engine = engine
     this.library = library
     this.models = models
     this.spawnWorker = spawnWorker
@@ -63,7 +62,7 @@ export class Studio {
     this.error = null
     this.revision++
     let child
-    try { child = this.spawnWorker() }
+    try { child = this.spawnWorker(this.engine) }
     catch (e) { this.fail(e instanceof UserError ? e.message : 'startup'); return }
     this.child = child
     const onExit = () => {
@@ -157,9 +156,12 @@ export class Studio {
     check(!this.closed && request)
     const lib = this.library
     const { action, id } = request
+    if (['start', 'restart', 'enqueue', 'retry'].includes(action)) check(this.engine.installed, 'missing')
     switch (action) {
+      case 'install': this.engine.install(); break
+      case 'cancelInstall': await this.engine.cancel(); break
       case 'status':
-        return { status: this.status, error: this.error, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
+        return { status: this.status, error: this.error, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
           revision: this.revision, ...(request.revision === this.revision ? {} : lib.list()) }
       case 'models': return this.models()
       case 'cover': return lib.thumbnail(id)
@@ -172,7 +174,7 @@ export class Studio {
         return result
       }
       case 'import': {
-        const result = await lib.importLegacy(join(project, 'pdf2zh_files'))
+        const result = await lib.importLegacy(join(this.engine.root, 'pdf2zh_files'))
         this.revision++
         return result
       }
@@ -221,6 +223,7 @@ export class Studio {
     this.closed = true
     this.stop()
     await this.serial
+    await this.engine.cancel()
     this.library.close()
   }
 }

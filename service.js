@@ -11,13 +11,12 @@ export class PdfWebUI extends TypertRemoteService {
     for (const name of ['ensure', 'dispatch']) {
       Remote(this[name], { kind: 'method', name, addInitializer: init => init.call(this) })
     }
-    const launcher = createLauncher()
-    this.launcher = launcher
-    ctx.effect(() => launcher.close)
     const studio = new Studio({
       models: () => catalog(ctx.get('llm')),
     })
     this.studio = studio
+    this.launcher = createLauncher(studio.engine.root)
+    ctx.effect(() => this.launcher.close)
     ctx.effect(() => () => studio.close())
   }
 

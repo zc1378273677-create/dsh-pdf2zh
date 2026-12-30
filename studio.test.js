@@ -20,7 +20,8 @@ async function fixture(t) {
     { provider: 'senx', id: 'catalog-model', name: 'Other route' },
     { provider: 'openai-codex', id: 'catalog-model', name: 'Codex model' },
   ]
-  const studio = new Studio({ library, models, spawnWorker() {
+  const engine = { installed: true, root, cancel() {} }
+  const studio = new Studio({ library, models, engine, spawnWorker() {
     const worker = new EventEmitter()
     worker.stdin = new PassThrough()
     worker.stdio = { 3: new PassThrough() }

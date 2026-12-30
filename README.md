@@ -1,32 +1,39 @@
-# DSH 原生 PDF 翻译工作台（Linux）
+# dsh-pdf2zh · PDF 翻译
 
-`dsh-pdf2zh` 0.3.1 将「PDF 翻译」注册为 DSH 左侧独立入口，在主区域显示上传、文库和任务。直接使用 DSH 已配置的文本模型，不读取或复制 OAuth 凭证，不需要另填 API Key。翻译并非离线操作，文档片段会发送给模型服务，并可能消耗账号额度。
+简体中文 · [English](README.en.md) · [GitHub Releases](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
 
-## 源码安装
+在 DeepSeek Harness（DSH）侧栏翻译 PDF，导出单语版、双语对照版和术语表，并在本机管理原文和历次译文。排版和翻译引擎来自 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next)。
 
-本仓库包含 DSH 插件和 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) v2.10.2 的 DSH 适配补丁。插件通过相对路径查找引擎，**不能只克隆插件就直接翻译**。下文的「引擎根目录」指包含 `pdf2zh_next/` 和 `.venv/` 的目录。
+**无需另填 API Key，但翻译并非离线操作。** 插件通过 DSH 调用你选择的文本模型，不读取或复制 OAuth 凭证。翻译会向模型提供商发送文档片段，并可能消耗账号额度。请先确认文档允许发送给该提供商。
 
-首次安装请在一个新目录下执行：
+![翻译设置和最近文档（示例数据）](screenshots/translate.png)
 
-```bash
-git clone --branch v2.10.2 --depth 1 https://github.com/PDFMathTranslate-next/PDFMathTranslate-next.git pdf2zh-engine
-cd pdf2zh-engine
-git clone https://github.com/zc1378273677-create/dsh-pdf2zh.git integrations/dsh
-git apply integrations/dsh/engine/pdf2zh-next-v2.10.2.patch
-```
+[查看文库](screenshots/library.png) · [查看任务队列](screenshots/tasks.png)（截图使用示例数据）
 
-如果已在使用含 DSH 适配的引擎和 `integrations/dsh`，不要重复应用补丁。
+## 安装 v0.4.0
 
-1. 在 DSH 中确认要使用的提供商和模型可用。新版面板已用 DSH `0.4.0-rc.1` 的运行时验证，保留 `0.3.0-rc.4` 兼容声明。需要支持 `node:sqlite` 的 DSH 宿主。
-2. 在引擎根目录用 Python 3.10–3.13 准备 `.venv`。已有本地开发安装可跳过：
+支持 **Linux 本机 DSH**，宿主需提供 `node:sqlite`、桌面面板及可用的文本模型。翻译需要 **Git** 和 **Python 3.10–3.13**（推荐 3.12，须包含 `venv` 和 `ensurepip`），建议预留至少 3 GB 空间。部分系统需单独安装 `python3-venv`。不需要手动克隆翻译引擎、打补丁或编译插件。
 
-   ```sh
-   python3.12 -m venv .venv
-   .venv/bin/python -m pip install -e .
+1. 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下面的安装包链接，安装并启用。按宿主提示重启。请使用 `.tgz`，不要使用 GitHub 自动生成的 Source code 压缩包。
+
+   ```text
+   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.0/dsh-pdf2zh-0.4.0.tgz
    ```
 
-3. 执行 `realpath integrations/dsh`，在 DSH 桌面端「插件 → 添加插件」中粘贴输出的绝对路径并启用。请以目录链接方式安装并保留仓库目录，插件从此处定位 Python 和旧版历史文件。**已链接的用户只需保存工作、完全退出并重新打开 DSH**，无需重装或构建。
-4. 左侧进入「PDF 翻译」。如果取消过固定，可在「更多」中重新固定。不需要先打开聊天会话。
+2. 在左侧「PDF 翻译」点击 **安装翻译引擎**。插件只在点击后才从 PyPI 下载引擎和依赖，校验引擎安装包的 SHA-256，在独立虚拟环境内应用内置补丁并验证导入。安装可取消、重试；请保持 DSH 运行。浏览文库和上传、导出无需安装引擎。
+3. 选择一份 PDF、目标语言和 DSH 模型，建议先试译第 1 页。首次启动还可能下载 BabelDOC 字体和版面模型。
+
+使用 `dsh web` 的用户也可执行以下命令，然后重启对应的宿主。`web` 与桌面端不是同一个配置，桌面端请使用上面的插件页面。
+
+```sh
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.0/dsh-pdf2zh-0.4.0.tgz
+```
+
+### 安装位置与排错
+
+- 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-2.10.2-1/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
+- 安装器只接受预编译的 Python 包，固定 `pdf2zh-next==2.10.2`，其余依赖由 pip 解析。可通过 `PIP_INDEX_URL` 指定可信 PyPI 镜像；不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
+- 原有源码链接安装仍可用：若插件实际位于含 DSH 适配的引擎仓库 `integrations/dsh/` 下，并且已有 `.venv`，则继续使用该引擎根目录。**不要同时启用两份插件**。切换到 Release 前，请先在旧插件中导入需要的历史译文，再停用旧插件；新版继续使用同一用户的文库，不会自动搜索其他仓库。
 
 ## 日常使用
 
@@ -63,12 +70,31 @@ curl --fail --unix-socket "$HOME/.cache/pdf2zh-dsh/chat.sock" http://localhost/v
 
 启用 DSH 的 WebUI 仅绑定本机，不支持 `--share`，请勿转发到公网。
 
-## 开发
+## 开发与源码适配
 
-`client.js` 已随插件提供。修改 `panel.jsx` 或 `panel.css` 后在此目录安装开发依赖并执行 `npm run build`，将生成的 `client.js` 一并保存。测试使用临时文库和模拟模型，无需调用实际模型：
+`client.js` 是随包分发的面板。修改 `panel.jsx` 或 `panel.css` 后在插件根目录执行以下命令，将重新生成的 `client.js` 一起提交。Node.js 测试只用临时文库和模拟模型，不会安装引擎。
 
 ```sh
-# 引擎根目录，Node.js 24；Python 测试需额外安装 pytest
-node --test integrations/dsh/*.test.js
-.venv/bin/python -m pytest tests/test_dsh*.py
+# Node.js 24
+npm install --ignore-scripts
+npm run build
+npm test
+npm pack --dry-run
 ```
+
+需要修改 Python 适配时，才需要以下源码环境。请在新目录操作，不要对已经适配的引擎重复应用补丁。
+
+```sh
+git clone --branch v2.10.2 --depth 1 https://github.com/PDFMathTranslate-next/PDFMathTranslate-next.git pdf2zh-engine
+cd pdf2zh-engine
+git clone https://github.com/zc1378273677-create/dsh-pdf2zh.git integrations/dsh
+git apply integrations/dsh/engine/pdf2zh-next-v2.10.2.patch
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e . pytest
+.venv/bin/python -m pytest tests/test_dsh*.py
+realpath integrations/dsh  # 在 DSH 中按目录链接此路径
+```
+
+## 许可
+
+[AGPL-3.0-only](LICENSE)。本项目是社区插件，不是 DeepSeek 或 PDFMathTranslate-next 官方发行版。
