@@ -43,10 +43,11 @@ export class Studio {
   current = null
   child = null
   serial = Promise.resolve()
-  constructor({ library = new Library(), models, engine = new Engine(library.root), spawnWorker = startWorker, bridgeEnv } = {}) {
+  constructor({ library = new Library(), models, directoryPicker, engine = new Engine(library.root), spawnWorker = startWorker, bridgeEnv } = {}) {
     this.engine = engine
     this.library = library
     this.models = models
+    this.directoryPicker = directoryPicker
     this.spawnWorker = engine => spawnWorker(engine, bridgeEnv)
   }
 
@@ -134,7 +135,36 @@ export class Studio {
     const command = { source: this.library.original(doc), directory: this.library.version(doc, id), options }
     this.child.stdin.write(JSON.stringify(command) + '\n')
   }
+  async exportDirectory(mode) {
+    const lib = this.library
+    if (mode === undefined) return lib.exportSettings()
+    check(!this.picker, 'busy')
+    if (mode === 'reset') {
+      await lib.setExportDir(null)
+    } else {
+      check(mode === 'choose')
+      // Never accept a writable path via RPC. Only the host's native dialog
+      // can select one, and dismissing it does not reset an earlier choice.
+      const controller = this.picker = new AbortController()
+      try {
+        let path
+        try {
+          const picker = this.directoryPicker?.()
+          check(picker?.kind === 'native', 'picker')
+          path = await picker.pick(controller.signal)
+        } catch {
+          if (controller.signal.aborted) return null
+          throw new UserError('picker')
+        }
+        if (path === null || this.closed) return null
+        await lib.setExportDir(path)
+      } finally { this.picker = null }
+    }
+    return lib.exportSettings()
+  }
   run(request) {
+    // The OS folder dialog must not block uploads, translation or cancellation.
+    if (request?.action === 'exportDirectory') return this.handle(request)
     // Serialize edits/uploads; keep read-only polling and cover generation off this lane.
     if (['status', 'cover', 'models', 'folder'].includes(request?.action)) return this.handle(request)
     const result = this.serial.then(() => this.handle(request))
@@ -167,6 +197,7 @@ export class Studio {
       case 'cover': return lib.thumbnail(id)
       case 'folder': return lib.openFolder(id)
       case 'export': return lib.exportFile(request)
+      case 'exportDirectory': return this.exportDirectory(request.mode)
       case 'begin': return lib.begin(request)
       case 'append': {
         const result = await lib.append(request)
@@ -221,6 +252,7 @@ export class Studio {
   }
   async close() {
     this.closed = true
+    this.picker?.abort()
     await this.stop()
     await this.serial
     await this.engine.cancel()

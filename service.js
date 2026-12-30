@@ -13,6 +13,7 @@ class PdfWebUI extends TypertRemoteService {
     }
     const studio = new Studio({
       bridgeEnv, models: () => catalog(ctx.get('llm')),
+      directoryPicker: () => ctx.get('directoryPicker')?.capability(),
     })
     this.studio = studio
     this.launcher = createLauncher(studio.engine.root, 7860, undefined, bridgeEnv)

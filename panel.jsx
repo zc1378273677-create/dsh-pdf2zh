@@ -211,6 +211,8 @@ function apply(ctx) {
     port: t('7860 端口已被其他服务占用', 'Port 7860 is already in use.'),
     warming: t('旧版服务正在准备资源，请稍后重试', 'Legacy service is warming up.'),
     permissions: t('请检查本地文库或下载目录的权限', 'Check library and Downloads permissions.'),
+    picker: t('无法打开文件夹选择器。请使用本机 DSH，Linux 需安装 Zenity 或 KDialog 后重启 DSH。', 'No native folder picker. Use local DSH. On Linux, install Zenity or KDialog and restart DSH.'),
+    exportDir: t('导出目录不可用。请在「服务设置」中选择文库外可写的本机文件夹，或恢复默认。', 'Export folder unavailable. In Service settings, choose a writable local folder outside the library or restore the default.'),
     operation: t('操作未完成，请检查文件和可用空间', 'Operation failed. Check files and available storage.'),
   })
   const problem = code => errors()[code] || errors().operation
@@ -310,6 +312,32 @@ function apply(ctx) {
         </div>}
     </div>
   }
+  function ExportDirectory() {
+    const [folder, update] = useState()
+    const [busy, working] = useState(false)
+    useEffect(() => {
+      let mounted = true
+      store.call('exportDirectory').then(value => { if (mounted) update(value) }, () => { if (mounted) update(null) })
+      return () => { mounted = false }
+    }, [])
+    const change = mode => perform(async () => {
+      working(true)
+      try {
+        const next = await store.call('exportDirectory', { mode })
+        if (!next) return
+        update(next)
+        notify(next.custom ? t('已更新导出目录', 'Export folder updated') : t('已恢复默认导出目录', 'Default export folder restored'))
+      } finally { working(false) }
+    })
+    return <div className="pz-destination">
+      <strong>{t('译文和术语表导出目录', 'Translation and glossary export folder')}</strong>
+      <small className="pz-path" role="status">{folder?.path || (folder === null ? t('请完全退出并重启 DSH 后重试。', 'Quit and restart DSH, then try again.') : t('正在读取…', 'Loading…'))}</small>
+      <div className="pz-inline pz-wrap">
+        <Button icon="folder" disabled={!folder || busy} onClick={()=>change('choose')}>{busy ? t('请选择文件夹…','Selecting…') : t('选择文件夹','Choose folder')}</Button>
+        <Button className="ghost" disabled={!folder?.custom || busy} onClick={()=>change('reset')}>{t('恢复默认','Restore default')}</Button>
+      </div>
+    </div>
+  }
   function Service({ state: s }) {
     const [open, toggle] = useState(false)
     const off = ['stopped','failed'].includes(s.status)
@@ -322,6 +350,7 @@ function apply(ctx) {
       {open && <Dialog title={t('翻译服务','Translation service')} close={() => toggle(false)}>
         <div className="pz-row"><Badge status={s.status}/><Button icon="refresh" disabled={busy || s.disconnected} onClick={() => control('restart')}>{t('重新启动','Restart')}</Button></div>
         <EngineSetup state={s}/>
+        <ExportDirectory/>
         <label className="pz-row">{t('空闲后自动停止','Stop when idle')}<select value={s.idle} onChange={e => perform(() => run('idle', { minutes: Number(e.target.value) }))}>
           {[5,15,30,60,0].map(v => <option key={v} value={v}>{v ? `${v} ${t('分钟','min')}` : t('从不','Never')}</option>)}
         </select></label>
@@ -553,8 +582,8 @@ function apply(ctx) {
     const save = () => perform(async () => {
       working(true)
       try {
-        const path = await store.call('export', { id, job, kind })
-        set({ saved:path }); notify(t('已保存到本机下载目录','Saved to Downloads'))
+        const result = await store.call('export', { id, job, kind, details: true })
+        set({ notice: null, saved: typeof result === 'string' ? { path: result } : result })
       } finally { working(false) }
     })
     return <Button icon="down" disabled={busy} onClick={save}>{outputs()[kind]}</Button>
@@ -619,14 +648,21 @@ function apply(ctx) {
           <Button icon="trash" title={t('移入回收站','Trash')} onClick={()=>editDoc('trash')}/>
         </div>
         {edit && <div className="pz-row"><input className="pz-grow" value={title} onChange={e=>rename(e.target.value)}/><Button disabled={!title.trim()} onClick={()=>editDoc('rename')}>{t('保存','Save')}</Button></div>}
-        {s.saved && <Saved path={s.saved}/>}
+        {s.saved && <Saved {...s.saved}/>}
         <h3>{t('翻译记录','Versions')} · {versions.length}</h3>
         {versions.map(job=><Task key={job.id} job={job} doc={doc} detail current={s.current}/>)}
       </>}
     </Dialog>
   }
-  function Saved({path}) {
-    return <div className="pz-msg pz-row"><span className="pz-grow pz-path" title={path}>{path}</span><Button icon="folder" onClick={()=>perform(()=>store.call('folder'))}>{t('打开目录','Open folder')}</Button><Button icon="x" className="ghost" title={t('关闭','Close')} onClick={()=>set({saved:null})}/></div>
+  function Saved({path, duplicate}) {
+    return <div className="pz-msg pz-row pz-wrap">
+      <div className="pz-grow" role="status">
+        <strong>{duplicate ? t('文件已存在，未重复下载','File already exists. No new copy saved.') : t('已导出','Exported')}</strong>
+        <small className="pz-path" title={path}>{path}</small>
+      </div>
+      <Button icon="folder" onClick={()=>perform(()=>store.call('folder'))}>{t('打开目录','Open folder')}</Button>
+      <Button icon="x" className="ghost" title={t('关闭','Close')} onClick={()=>set({saved:null})}/>
+    </div>
   }
   function Import() {
     const close = () => set({importing:false})
@@ -669,7 +705,7 @@ function apply(ctx) {
           </button>)}
         </nav>
         {!s.engine?.ready ? <EngineSetup state={s}/> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
-        {s.saved && !doc && <Saved path={s.saved}/>}
+        {s.saved && !doc && <Saved {...s.saved}/>}
         {s.tab === 'home' && <><div className="pz-columns"><FilePicker state={s}/><Settings state={s}/></div><Recent state={s}/></>}
         {s.tab === 'library' && <LibraryView state={s}/>}
         {s.tab === 'jobs' && <Tasks state={s}/>}
