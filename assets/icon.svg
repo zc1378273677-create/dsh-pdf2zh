@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" fill="none">
+  <title>dsh-pdf2zh — bilingual PDF</title>
+  <defs>
+    <linearGradient id="blue" x2="1" y2="1">
+      <stop stop-color="#6287f6"/>
+      <stop offset="1" stop-color="#324abd"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="29" fill="url(#blue)"/>
+  <path d="M13 36a5 5 0 0 1 5-5h92a5 5 0 0 1 5 5v56a5 5 0 0 1-5 5H78l-14 5-14-5H18a5 5 0 0 1-5-5Z" fill="#bcd1ff"/>
+  <path d="M19 25q0-4 5-4 25 0 38 8v64q-13-8-38-8-5 0-5-5Z" fill="white"/>
+  <path d="M109 25q0-4-5-4-25 0-38 8v64q13-8 38-8 5 0 5-5Z" fill="#eff5ff"/>
+  <g stroke="#3556c4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m30 62 10-25 10 25m-16-8h12"/>
+    <path d="M87 35v5m-13 2h26M94 43q-4 15-19 21m5-16q6 11 19 16"/>
+  </g>
+  <rect x="41" y="76" width="46" height="28" rx="7" fill="#e1474c"/>
+  <path d="M49 96V84h5a4 4 0 0 1 0 8h-5m13-8v12h3q6 0 6-6t-6-6Zm13 12V84h7m-7 6h6" stroke="white" stroke-linejoin="round" stroke-width="3"/>
+</svg>

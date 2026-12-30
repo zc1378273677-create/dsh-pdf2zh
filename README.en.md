@@ -12,6 +12,8 @@ Translate PDFs in the DeepSeek Harness (DSH) sidebar with your configured text m
 
 ## Install v0.4.0 on Linux
 
+> **Package name conflict:** `zc1378273677-create/dsh-pdf2zh` provides the Translate PDF sidebar. The separate `yeahlvy/dsh-pdf2zh` project provides a `pdf2zh` tool under the same package name. Check the owner in the download URL and use separate DSH profiles if you need both.
+
 Use a local DSH host with `node:sqlite`, the panel APIs and a configured text model. Translation requires Git and Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`. Allow at least 3 GB of free space.
 
 1. In DSH Desktop, open **Plugins → Add plugin**, paste the URL below, then install and enable the plugin. Restart if prompted. Use the `.tgz` asset rather than GitHub's source archive.
