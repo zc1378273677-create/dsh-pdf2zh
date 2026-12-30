@@ -10,18 +10,18 @@
 
 [查看文库](screenshots/library.png) · [查看任务队列](screenshots/tasks.png)（截图使用示例数据）
 
-## 安装 v0.5.0-rc.3（Windows x64 / Linux 测试版）
+## 安装 v0.5.0-rc.4（Windows x64 / Linux 测试版）
 
 > **同名插件提醒：** 本项目是 `zc1378273677-create/dsh-pdf2zh`，提供「PDF 翻译」侧栏。`yeahlvy/dsh-pdf2zh` 是另一个提供 `pdf2zh` 工具的项目。两者使用相同的包名，请核对链接中的仓库所有者，并使用不同的 DSH 配置（profile）安装。
 
 支持 **Windows x64 和 Linux 本机 DSH**，宿主需提供 `node:sqlite`、桌面面板及可用的文本模型。翻译需要 **Git** 和 **Python 3.10–3.13**（推荐 3.12，须包含 `venv` 和 `ensurepip`），建议预留至少 3 GB 空间。部分系统需单独安装 `python3-venv`。不需要手动克隆翻译引擎、打补丁或编译插件。
 
-**Windows 准备工作**：不需要 WSL、Docker 或 Bash。建议安装 [Python 3.12 x64](https://www.python.org/downloads/windows/)（包含 `py` 启动器，勾选添加到 PATH）和 [Git for Windows](https://git-scm.com/download/win)（允许第三方程序使用 Git）。在新 PowerShell 中运行 `py -3.12 --version` 和 `git --version`。没有 `py` 时也可使用 PATH 上的 `python.exe`，不要使用只会打开 Microsoft Store 的别名。完全退出并重新启动 DSH，让它识别新环境变量。
+**Windows 准备工作**：先确认已安装 [Git for Windows](https://git-scm.com/download/win)（在新 PowerShell 中运行 `git --version`）。插件优先检测 DSH 自带的 Python，可用时无需另装 Python 或修改注册表。若仍提示缺少完整的 Python，再安装 [Python 3.12 x64](https://www.python.org/downloads/windows/)（含 `py` 启动器和 pip，勾选添加到 PATH）。安装新软件后请从托盘完全退出并重启 DSH。无需 WSL、Docker 或 Bash。
 
 1. 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下面的安装包链接，安装并启用。**从旧版升级时，请从系统托盘完全退出 DSH 后重开。**请使用 `.tgz`，不要使用 GitHub 自动生成的 Source code 压缩包。
 
    ```text
-   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.3/dsh-pdf2zh-0.5.0-rc.3.tgz
+   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.4/dsh-pdf2zh-0.5.0-rc.4.tgz
    ```
 
 2. 打开「PDF 翻译」，在浅蓝色提示条或右上角「服务设置」选择「下载源」，点击 **[安装翻译引擎](screenshots/install.png)**。国内访问 PyPI 慢时可选 **阿里云**。请保持 DSH 运行，安装可取消、换源后重试。浏览文库、上传和导出不需要安装引擎。
@@ -30,19 +30,19 @@
 使用 `dsh web` 的用户也可执行以下命令，然后重启对应的宿主。`web` 与桌面端不是同一个配置，桌面端请使用上面的插件页面。
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.3/dsh-pdf2zh-0.5.0-rc.3.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.4/dsh-pdf2zh-0.5.0-rc.4.tgz
 ```
 
 ### 下载源和安装进度
 
-- 默认使用 **PyPI 官方**。如果 DSH 已配置 `PIP_INDEX_URL`，则默认沿用「宿主默认」。也可手动选用[阿里云 PyPI 镜像](https://mirrors.aliyun.com/pypi/simple/)。每次安装只用一个源，不改系统配置。镜像同步可能有延迟，缺包时可切回官方源。换源只影响引擎及 Python 依赖，不影响插件包、首次启动的字体与版面模型或翻译请求。
+- 默认使用 **PyPI 官方**。如果 DSH 已配置 `PIP_INDEX_URL`，则默认沿用「宿主默认」。国内下载慢时可选择[清华大学](https://pypi.tuna.tsinghua.edu.cn/simple/)或[阿里云 PyPI 镜像](https://mirrors.aliyun.com/pypi/simple/)。pip 连接超时设为 120 秒，最多重试 5 次。每次安装只用一个源，不改系统配置。镜像同步可能有延迟，缺包时可切回官方源。换源只影响引擎及 Python 依赖，不影响插件包、首次启动的字体与版面模型或翻译请求。
 - [下载进度](screenshots/download-progress.png)显示**当前文件**的下载量、总大小和百分比，切换文件时重新计数。旧版 pip、小文件或总量未知时只显示能获取的包名、已下载量或缓存状态。[安装进度](screenshots/install-progress.png)按实际安装的包数统计，之后应用补丁并验证引擎。已有兼容引擎无需重装。
 
 ### 安装位置与排错
 
-**看不到安装按钮？** 如果从旧版切换到 v0.5.0-rc.3，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
+**看不到安装按钮？** 如果从旧版切换到 v0.5.0-rc.4，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
 
-- Windows：文库与引擎位于 `%LOCALAPPDATA%\dsh-pdf2zh\`，Python 可执行文件位于 `engine-<上游版本>-<修订号>\.venv\Scripts\python.exe`。安装时优先通过 `py.exe` 查找 3.12、3.13、3.11、3.10，其次尝试 `python.exe`、`python3.exe`。若提示不支持平台，请确认使用的是本页的 `.tgz`，不要更改旧版清单或关闭 DSH 的平台检查。
+- Windows：文库与引擎位于 `%LOCALAPPDATA%\dsh-pdf2zh\`，Python 可执行文件位于 `engine-<上游版本>-<修订号>\.venv\Scripts\python.exe`。安装时先检查 DSH 自带的 Python，跳过无法加载 SSL、SQLite 或无法创建虚拟环境的解释器，再通过 `py.exe` 查找 3.12、3.13、3.11、3.10，最后尝试 `python.exe`、`python3.exe`。如果 DSH 升级移除了原来的 Python，可能需要修复引擎。若提示不支持平台，请确认使用的是本页的 `.tgz`，不要更改旧版清单或关闭 DSH 的平台检查。
 - Linux 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-<上游版本>-<适配修订号>/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
 - 安装器只在点击安装后下载预编译的 Python 包，校验引擎安装包的 SHA-256，参见[锁定 PDFMathTranslate-next 版本及校验值](engine/upstream.json)，另有 [WebUI 依赖约束](engine/constraints.txt)，其余依赖由 pip 解析。安装器不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
 - 原有源码链接安装仍可用：若插件实际位于含 DSH 适配的引擎仓库 `integrations/dsh/` 下，并且已有 `.venv`，则继续使用该引擎根目录。**不要同时启用两份插件**。切换到 Release 前，请先在旧插件中导入需要的历史译文，再停用旧插件；新版继续使用同一用户的文库，不会自动搜索其他仓库。

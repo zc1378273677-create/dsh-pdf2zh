@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 path = sys.argv.pop(1) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "engine/install.py"
 installer = runpy.run_path(str(path))
@@ -30,6 +30,30 @@ class ProgressTests(unittest.TestCase):
 
     def events(self):
         return [json.loads(s) for s in self.output.getvalue().splitlines() if s != "packages"]
+
+    def test_broken_runtime(self):
+        with patch('builtins.__import__', side_effect=ImportError('DLL load failed')):
+            with redirect_stdout(self.output), self.assertRaises(SystemExit) as stopped:
+                installer['check_interpreter']()
+        self.assertEqual(stopped.exception.code, 79)
+        self.assertEqual(self.output.getvalue().strip(), 'error:pythonSsl')
+
+    def test_specific_pip_failures_are_reported_only_on_failure(self):
+        for message, reason in [('403 Client Error: Forbidden', 'forbidden'),
+                                ('ReadTimeoutError: Read timed out.', 'timeout'),
+                                ('CERTIFICATE_VERIFY_FAILED', 'certificate'),
+                                ('No matching distribution found', 'wheel'),
+                                ('Read timed out. Retrying...\nCollecting other', 'wheel'),
+                                ('[WinError 5] Access denied', 'permissions'),
+                                ('[Errno 28] No space left on device', 'disk')]:
+            self.output = io.StringIO()
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.pip(message + ' https://secret@example.invalid/\nERROR: No matching distribution found', 1)
+            self.assertNotIn('secret', self.output.getvalue())
+            self.assertEqual(self.output.getvalue().splitlines()[-1], 'error:' + reason)
+        self.output = io.StringIO()
+        self.pip('Read timed out. Retrying...')
+        self.assertEqual(self.output.getvalue(), '')
 
     def test_pip_versions(self):
         bar = installer["progress_bar"]

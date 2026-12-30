@@ -311,3 +311,18 @@ test('a pending native folder chooser does not block uploads, cannot overlap and
   await studio.close()
   assert.equal(await pending, null)
 })
+
+test('worker startup failures surface safe diagnostics and allow a retry', async t => {
+  const { call, studio, workers } = await fixture(t)
+  const log = []
+  studio.logger = { warn: message => log.push(message) }
+  for (const [code, reason] of [[81, 'startupImport'], [82, 'startupAssets'], [83, 'startupCache'], [84, 'startupNetwork']]) {
+    await call('start')
+    workers.at(-1).emit('exit', code)
+    assert.equal((await call('status')).error, reason)
+    assert.match(log.at(-1), new RegExp(reason))
+  }
+  await call('start')
+  workers.at(-1).send({ type: 'ready' })
+  assert.equal((await call('status')).error, null)
+})

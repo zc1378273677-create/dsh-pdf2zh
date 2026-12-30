@@ -12,7 +12,7 @@ class PdfWebUI extends TypertRemoteService {
       Remote(this[name], { kind: 'method', name, addInitializer: init => init.call(this) })
     }
     const studio = new Studio({
-      bridgeEnv, models: () => catalog(ctx.get('llm')),
+      bridgeEnv, logger: ctx.logger('dsh-pdf2zh'), models: () => catalog(ctx.get('llm')),
       directoryPicker: () => ctx.get('directoryPicker')?.capability(),
     })
     this.studio = studio

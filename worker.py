@@ -15,11 +15,27 @@ if __name__ == "__main__" and sys.platform == "win32":
 else:
     channel_fd = 3
 
-import pymupdf
-from babeldoc.assets.assets import warmup
-from pdf2zh_next.config.model import SettingsModel
-from pdf2zh_next.config.translate_engine_model import DSHSettings
-from pdf2zh_next.high_level import do_translate_async_stream
+# Fixed startup exit codes are decoded by studio.js. Do not expose traceback
+# text, model URLs, account information or local paths in the host log.
+def startup_code(error, fallback):
+    message = str(error).lower()
+    if isinstance(error, PermissionError) or "unable to open database file" in message or "readonly database" in message:
+        return 83
+    if isinstance(error, (TimeoutError, ConnectionError)) or "timed out" in message:
+        return 84
+    return fallback
+
+
+try:
+    import pymupdf
+    from babeldoc.assets.assets import warmup
+    from pdf2zh_next.config.model import SettingsModel
+    from pdf2zh_next.config.translate_engine_model import DSHSettings
+    from pdf2zh_next.high_level import do_translate_async_stream
+except Exception as exc:
+    if __name__ != "__main__":
+        raise
+    sys.exit(startup_code(exc, 81))
 
 
 def settings_for(options, directory):
@@ -123,7 +139,10 @@ def main():
         def emit(data):
             print(json.dumps(data), file=channel, flush=True)
 
-        warmup()
+        try:
+            warmup()
+        except Exception as exc:
+            sys.exit(startup_code(exc, 82))
         emit({"type": "ready"})
         for line in sys.stdin.buffer:
             job = json.loads(line)

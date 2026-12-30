@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { Engine } from './engine.js'
+import { Engine, interpreterCandidates } from './engine.js'
 import { executable, windows } from './runtime.js'
 import { Library } from './library.js'
 import { Studio } from './studio.js'
@@ -131,9 +131,9 @@ test('package index selection preserves private host defaults and rejects arbitr
     else process.env.PIP_INDEX_URL = previous
   })
   delete process.env.PIP_INDEX_URL
-  assert.deepEqual(engine.status.indexes, ['pypi', 'aliyun'])
+  assert.deepEqual(engine.status.indexes, ['pypi', 'tuna', 'aliyun'])
   process.env.PIP_INDEX_URL = 'https://secret@example.invalid/simple/'
-  assert.deepEqual(engine.status.indexes, ['default', 'pypi', 'aliyun'])
+  assert.deepEqual(engine.status.indexes, ['default', 'pypi', 'tuna', 'aliyun'])
   assert.doesNotMatch(JSON.stringify(engine.status), /secret/)
   for (const index of ['https://example.invalid/', '__proto__', ['aliyun'], null]) {
     await assert.rejects(call('install', { index }), /invalid/)
@@ -163,4 +163,33 @@ test('polls with an unchanged library revision get only sanitized progress for t
   engine.onInstallerLine('verify')
   emit(bytes)
   assert(!engine.status.progress)
+})
+
+test('Windows discovers the DSH runtime before py.exe without a registry entry', async t => {
+  const { dir } = await fixture(t)
+  const env = { DSH_HOME: join(dir, '中文 user') }
+  const exe = join(env.DSH_HOME, 'dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe')
+  assert.deepEqual(interpreterCandidates(true, env)[0], ['py.exe', '-3.12'])
+  await mkdir(dirname(exe), { recursive: true })
+  await writeFile(exe, '')
+  assert.deepEqual(interpreterCandidates(true, env)[0], [exe])
+  assert.deepEqual(interpreterCandidates(false, env)[0], ['python3.12'])
+})
+
+test('skip broken Python, preserve useful errors and never retry after a mirror failure', { skip: windows }, async t => {
+  const { engine, call, stub } = await fixture(t)
+  await stub('python3.12', 'echo venv\necho error:pythonSsl\nexit 79')
+  await call('install')
+  await engine.pending
+  assert.equal(engine.status.error, 'pythonSsl')
+  await stub('python3.11', `
+    [ "$PIP_INDEX_URL" = 'https://pypi.tuna.tsinghua.edu.cn/simple/' ] || exit 1
+    echo packages
+    echo error:forbidden
+    echo error:private-diagnostics
+    exit 1`)
+  await stub('python3.10', 'echo verify\nexit 1')
+  await call('install', { index: 'tuna' })
+  await engine.pending
+  assert.equal(engine.status.error, 'forbidden')
 })

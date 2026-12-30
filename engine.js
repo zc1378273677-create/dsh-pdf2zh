@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { executable, stopTree, windows } from './runtime.js'
@@ -8,12 +9,22 @@ import { executable, stopTree, windows } from './runtime.js'
 export const pluginDir = dirname(realpathSync(fileURLToPath(import.meta.url)))
 const pin = JSON.parse(readFileSync(join(pluginDir, 'engine/upstream.json'), 'utf8'))
 const versions = ['3.12', '3.13', '3.11', '3.10']
-const interpreters = windows
-  ? [...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
-  : [...versions.map(version => [`python${version}`]), ['python3']]
+// Only consider the host's own runtime locations. No registry edits or
+// client-provided paths. install.py checks each interpreter before using it.
+export function interpreterCandidates(win = windows, env = process.env) {
+  if (!win) return [...versions.map(version => [`python${version}`]), ['python3']]
+  const home = env.DSH_HOME?.trim() || join(homedir(), '.dsh')
+  const roots = [env.DSH_PRIMARY_RUNTIME, join(home, 'dsh-runtimes', 'dsh-primary-runtime')]
+  const bundled = [...new Set(roots.filter(path => path && isAbsolute(path))
+    .map(path => join(path, 'dependencies', 'python', 'python.exe')))]
+  return [...bundled.filter(path => existsSync(path)).map(path => [path]),
+    ...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
+}
+const issues = new Set(['pythonSsl', 'pythonSqlite', 'venv', 'timeout', 'forbidden', 'certificate', 'network', 'wheel', 'disk', 'permissions'])
 const stages = new Set(['directory', 'git', 'venv', 'packages', 'patch', 'verify'])
 const packageIndexes = new Map([
   ['pypi', 'https://pypi.org/simple/'],
+  ['tuna', 'https://pypi.tuna.tsinghua.edu.cn/simple/'],
   ['aliyun', 'https://mirrors.aliyun.com/pypi/simple/'],
 ])
 
@@ -85,6 +96,8 @@ export class Engine {
     if (stages.has(line)) {
       this.stage = line
       this.progress = null
+    } else if (line.startsWith('error:') && issues.has(line.slice(6))) {
+      this.issue = line.slice(6)
     } else if (this.stage === 'packages') {
       const info = packageProgress(line)
       if (info) this.progress = info
@@ -108,7 +121,9 @@ export class Engine {
   async setup() {
     const url = packageIndexes.get(this.index)
     const env = url ? { ...process.env, PIP_INDEX_URL: url } : process.env
-    for (const [python, ...args] of interpreters) {
+    let rejected
+    for (const [python, ...args] of interpreterCandidates()) {
+      this.issue = null
       this.stage = 'python'
       this.progress = null
       const child = this.child = spawn(python, [...args, '-I', join(pluginDir, 'engine/install.py'), this.root], {
@@ -123,11 +138,16 @@ export class Engine {
       if (this.cancelled) return
       // A Windows py launcher may exist without the requested runtime. Never
       // retry another interpreter once an actual installation has failed.
-      if (code === 78 || code === 79 || (windows && this.stage === 'python')) continue
+      if (code === 79 && this.stage === 'venv') {
+        rejected ??= this.issue || 'venv'
+        continue
+      }
+      if (code === 78 || this.stage === 'python') continue
       if (code === 0 && this.installed) return
-      break
+      this.error = this.issue || this.stage
+      return
     }
-    this.error = this.stage
+    this.error = rejected || 'python'
   }
 
   async cancel() {

@@ -1,7 +1,7 @@
 """Install the DSH adapter in a private venv. stdout is the panel's stage stream."""
 
+import errno
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -73,18 +73,56 @@ def watch_install(proc, purelib, targets):
             progress("install", done=total - len(pending), total=total)
 
 
+def check_interpreter():
+    # Finding a module is not enough: Windows may be missing its backing DLL.
+    for module, reason in (("ssl", "pythonSsl"), ("sqlite3", "pythonSqlite"),
+                           ("venv", "venv"), ("ensurepip", "venv")):
+        try:
+            __import__(module)
+        except (ImportError, OSError):
+            stage("error:" + reason)
+            sys.exit(79)
+
+
+def failure_reason(line):
+    text = line.lower()
+    if "no space left" in text or "winerror 112" in text:
+        return "disk"
+    if "permission denied" in text or "winerror 5]" in text:
+        return "permissions"
+    if "certificate_verify_failed" in text or "certificate verify failed" in text:
+        return "certificate"
+    if "403 client error" in text or "403 forbidden" in text or "http error 403" in text:
+        return "forbidden"
+    if "timed out" in text or "timeouterror" in text:
+        return "timeout"
+    if "newconnectionerror" in text or "connection refused" in text or "name resolution" in text:
+        return "network"
+    if "no matching distribution" in text or "could not find a version" in text:
+        return "wheel"
+
+
 def run_pip(command, root, env, purelib):
     seen = set()
-    current = watcher = None
+    current = watcher = reason = None
     with subprocess.Popen(
         command, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         encoding="utf-8", errors="replace",
     ) as proc:
         for raw in proc.stdout:
-            sys.stderr.write(raw)
+            # pip hides index HTTP status codes at normal verbosity. Consume
+            # the verbose probe locally, never log its URLs or credentials.
+            if "-vv" not in command:
+                sys.stderr.write(raw)
+            issue = failure_reason(raw)
+            if issue and (not reason or issue not in ("wheel", "network")):
+                reason = issue
             if watcher:
                 continue  # Keep draining the pipe while pip installs silently.
             line = raw.strip()
+            # A successful retry can be followed by a different package failing.
+            if line.startswith(("Collecting ", "Downloading ", "Using cached ", "Installing collected packages: ")):
+                reason = None
             if line.startswith("Installing collected packages: "):
                 current = None
                 names = line.split(": ", 1)[1].split(", ")
@@ -124,6 +162,8 @@ def run_pip(command, root, env, purelib):
         if watcher:
             watcher.join()
     if proc.returncode:
+        if reason:
+            stage("error:" + reason)
         raise subprocess.CalledProcessError(proc.returncode, command)
 
 
@@ -155,8 +195,7 @@ def install(root):
     if not shutil.which("git"):
         sys.exit("Git is required to apply the bundled adapter.")
     stage("venv")
-    if not all(importlib.util.find_spec(mod) for mod in ("venv", "ensurepip")):
-        sys.exit(79)
+    check_interpreter()
 
     # Keep the venv at its final path: console scripts have absolute shebangs.
     # Only the plugin's own, incomplete venv may be replaced on retry.
@@ -192,7 +231,18 @@ def install(root):
     def run(*args, cwd=root):
         subprocess.run(args, cwd=cwd, env=env, check=True, stdout=sys.stderr)
 
-    run(sys.executable, "-I", "-m", "venv", venv)
+    # A partial ensurepip installation can import but lack the bundled wheel.
+    # Try another Python only for bootstrap failures, never after pip starts.
+    created = subprocess.run(
+        [sys.executable, "-I", "-X", "utf8", "-m", "venv", venv], cwd=root, env=env,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
+    )
+    if created.returncode:
+        reason = failure_reason(created.stdout)
+        if reason in ("permissions", "disk"):
+            stage("error:" + reason)
+            sys.exit(1)
+        sys.exit(79)
     purelib = Path(subprocess.check_output(
         [python, "-I", "-X", "utf8", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
         env=env, encoding="utf-8",
@@ -200,15 +250,18 @@ def install(root):
     if not purelib.resolve().is_relative_to(venv.resolve()):
         sys.exit("Expected isolated site-packages")
 
-    stage("packages")
-    pip = [python, "-I", "-u", "-X", "utf8", "-m", "pip", "--disable-pip-version-check", "--no-input"]
-    help_text = subprocess.run(
+    pip = [python, "-I", "-u", "-X", "utf8", "-m", "pip", "--disable-pip-version-check",
+           "--no-input", "--timeout", "120", "--retries", "5"]
+    help_result = subprocess.run(
         [*pip, "install", "--help"], cwd=root, env=env, stdout=subprocess.PIPE,
-    ).stdout
-    options = ["--progress-bar", progress_bar(help_text), "--only-binary=:all:"]
+    )
+    if help_result.returncode:
+        sys.exit(79)
+    stage("packages")
+    options = ["--progress-bar", progress_bar(help_result.stdout), "--only-binary=:all:"]
     with tempfile.TemporaryDirectory(dir=venv) as temp:
         run_pip(
-            [*pip, "download", *options, "--no-deps", "-d", temp, f"pdf2zh-next=={VERSION}"],
+            [*pip, "-vv", "download", *options, "--no-deps", "-d", temp, f"pdf2zh-next=={VERSION}"],
             root, env, purelib,
         )
         wheel = Path(temp) / f"pdf2zh_next-{VERSION}-py3-none-any.whl"
@@ -233,8 +286,8 @@ def install(root):
     ready.touch()
 
 
-if __name__ == "__main__":
-    if not (3, 10) <= sys.version_info[:2] <= (3, 13):
+def main():
+    if not (3, 10) <= sys.version_info[:2] <= (3, 13) or (WINDOWS and sys.maxsize < 2**32):
         sys.exit(78)  # Let the host try another interpreter.
     stage("directory")
     os.umask(0o077)
@@ -248,3 +301,14 @@ if __name__ == "__main__":
     with (directory / ".install.lock").open("a+b") as lock:
         lock_installation(lock)
         install(directory)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            stage("error:disk")
+        elif isinstance(exc, PermissionError) or exc.errno == errno.EROFS:
+            stage("error:permissions")
+        raise

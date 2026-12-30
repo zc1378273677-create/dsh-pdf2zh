@@ -6,6 +6,8 @@ import { Engine, pluginDir } from './engine.js'
 import { executable, stopTree, windows } from './runtime.js'
 import { check, Library, rates, UserError } from './library.js'
 
+// Only interpret worker.py startup codes before the ready event.
+const startupErrors = new Map([[81, 'startupImport'], [82, 'startupAssets'], [83, 'startupCache'], [84, 'startupNetwork']])
 const languages = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'it', 'pt', 'ar']
 
 function settings(input, defaults) {
@@ -43,11 +45,12 @@ export class Studio {
   current = null
   child = null
   serial = Promise.resolve()
-  constructor({ library = new Library(), models, directoryPicker, engine = new Engine(library.root), spawnWorker = startWorker, bridgeEnv } = {}) {
+  constructor({ library = new Library(), models, directoryPicker, logger, engine = new Engine(library.root), spawnWorker = startWorker, bridgeEnv } = {}) {
     this.engine = engine
     this.library = library
     this.models = models
     this.directoryPicker = directoryPicker
+    this.logger = logger
     this.spawnWorker = engine => spawnWorker(engine, bridgeEnv)
   }
 
@@ -68,8 +71,9 @@ export class Studio {
     try { child = this.spawnWorker(this.engine) }
     catch (e) { this.fail(e instanceof UserError ? e.message : 'startup'); return }
     this.child = child
-    const onExit = () => {
-      if (this.child === child) this.fail(this.status === 'starting' ? 'startup' : 'worker')
+    const onExit = code => {
+      if (this.child !== child) return
+      this.fail(this.status === 'starting' ? startupErrors.get(code) || 'startup' : 'worker', code)
     }
     child.once('error', onExit)
     child.once('exit', onExit)
@@ -91,7 +95,10 @@ export class Studio {
     this.revision++
     return stopTree(child)
   }
-  fail(reason) {
+  fail(reason, code) {
+    if (this.status === 'starting') {
+      this.logger?.warn(`PDF worker startup failed: ${reason} (exit ${Number.isInteger(code) ? code : 'unknown'})`)
+    }
     this.stop()
     this.status = 'failed'
     this.error = reason

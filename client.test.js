@@ -109,7 +109,7 @@ test('an old backend without engine status offers a restart hint and a working r
 })
 
 test('the install picker shares its selection and sends only a package index ID on click', async t => {
-  const { slots, requests } = await mount(t, true, { engine: { ready: false, indexes: ['default', 'pypi', 'aliyun'] } })
+  const { slots, requests } = await mount(t, true, { engine: { ready: false, indexes: ['default', 'pypi', 'tuna', 'aliyun'] } })
   const panel = slots.get('main').component
   panel()
   await setImmediate()
@@ -119,11 +119,11 @@ test('the install picker shares its selection and sends only a package index ID 
   }
   const picker = findElement(render(), 'select')
   assert.equal(picker.props.value, 'default')
-  picker.props.onChange({ target: { value: 'aliyun' } })
-  assert.equal(findElement(render(), 'select').props.value, 'aliyun')
+  picker.props.onChange({ target: { value: 'tuna' } })
+  assert.equal(findElement(render(), 'select').props.value, 'tuna')
   assert(!requests.some(x => x.action === 'install'))
   await findElement(render(), 'Button').props.onClick()
-  assert.deepEqual(requests.find(x => x.action === 'install'), { action: 'install', index: 'aliyun' })
+  assert.deepEqual(requests.find(x => x.action === 'install'), { action: 'install', index: 'tuna' })
 })
 
 test('the setup bar distinguishes file bytes, unknown lengths, package counts and verification', async t => {

@@ -252,6 +252,10 @@ function apply(ctx) {
         scan: t('检测到扫描件，请在高级设置开启扫描件兼容', 'Try scan compatibility in advanced settings.'),
         translation: t('翻译未完成，请检查文档和模型后重试', 'Check the document and model, then retry.'),
         startup: t('启动失败，请检查 Python 环境、网络与模型资源', 'Check Python, network and model assets.'),
+        startupImport: t('引擎模块加载失败，请检查 Python 及其依赖。', 'Engine imports failed. Check Python and its dependencies.'),
+        startupAssets: t('字体或版面模型初始化失败，请检查网络和资源缓存。', 'Font or layout model initialization failed. Check connectivity and cached assets.'),
+        startupCache: t('启动时无法访问缓存或数据库，请检查当前用户的写入权限。', 'Cannot access the cache or database. Check write permissions.'),
+        startupNetwork: t('引擎启动时网络连接失败或超时，请检查网络后重试。', 'Connection failed or timed out during startup. Check the network and retry.'),
         worker: t('翻译进程意外退出，请检查可用内存后重试', 'Worker exited. Check available memory.'),
         missingDoc: t('未找到文档或对应文件', 'File or version not found.'),
         port: t('7860 端口已被其他服务占用', 'Port 7860 is already in use.'),
@@ -305,7 +309,7 @@ function apply(ctx) {
                 React.createElement(Button, { icon: "refresh", onClick: refresh }, s.disconnected ? t('重新连接', 'Reconnect') : t('重新检测', 'Check again')));
         }
         const { stage, error } = engine;
-        const indexes = { default: t('宿主默认', 'Host default'), pypi: t('PyPI 官方', 'PyPI'), aliyun: t('阿里云', 'Aliyun') };
+        const indexes = { default: t('宿主默认', 'Host default'), pypi: t('PyPI 官方', 'PyPI'), tuna: t('清华大学', 'Tsinghua (TUNA)'), aliyun: t('阿里云', 'Aliyun') };
         const index = engine.indexes?.includes(s.installIndex) ? s.installIndex : engine.indexes?.[0];
         const { phase, name, done, total, count } = (stage === 'packages' && engine.progress) || {};
         const percent = total ? Math.floor(100 * done / total) : undefined;
@@ -341,7 +345,16 @@ function apply(ctx) {
             python: t('未找到兼容的 Python，请安装 Python 3.10–3.13 并重启 DSH。', 'Install Python 3.10–3.13 and restart DSH.'),
             directory: t('请检查安装目录权限，并确保没有其他安装正在运行。', 'Check directory permissions and make sure no other install is running.'),
             git: t('未找到 Git，请安装 Git 并重启 DSH。', 'Install Git and restart DSH.'),
-            venv: t('无法创建环境，请检查 Python 的 venv、ensurepip 和可用空间。', 'Check Python venv, ensurepip and free space.'),
+            venv: t('无法创建独立环境。请检查磁盘空间，或修复 Python 的 venv 和 ensurepip（含 pip 安装包）。', 'Check free space or repair Python’s venv and ensurepip, including its bundled pip wheel.'),
+            pythonSsl: t('Python 无法加载 SSL，请修复 Python 或安装完整的 Python 3.12。', 'Python cannot load SSL. Repair Python or install a complete Python 3.12.'),
+            pythonSqlite: t('Python 缺少可用的 SQLite，请修复 Python 或安装完整的 Python 3.12。', 'Python cannot load SQLite. Repair Python or install Python 3.12.'),
+            timeout: t('下载超时，请切换下载源后重试。', 'Download timed out. Try a different package index.'),
+            forbidden: t('下载源拒绝访问（HTTP 403），请切换下载源。', 'Access denied (HTTP 403). Choose another package index.'),
+            certificate: t('下载源证书验证失败，请检查系统时间、代理和受信任的证书。', 'Certificate verification failed. Check the clock, proxy and trusted certificates.'),
+            network: t('无法连接下载源，请检查网络或切换下载源。', 'Cannot reach the package index. Check the network or change index.'),
+            wheel: t('找不到匹配的预编译包，请切换下载源或使用 Python 3.12。', 'No matching wheel. Try another index or Python 3.12.'),
+            disk: t('磁盘空间不足，请清理空间后重试。', 'Not enough disk space. Free some space and retry.'),
+            permissions: t('无法写入安装目录或缓存，请检查文件夹权限。', 'Cannot write to the installation directory or cache. Check permissions.'),
             packages: t('请检查网络和磁盘空间，或切换下载源后重试。若缺少预编译包，请改用 Python 3.12。', 'Check your connection and free space, or try another package index. Use Python 3.12 if wheels are unavailable.'),
             patch: t('DSH 补丁应用失败，请检查 Git 和插件版本。', 'Could not apply the adapter. Check Git and the plugin version.'),
             verify: t('引擎验证失败，请检查 Python 依赖后重试。', 'Engine verification failed. Check Python dependencies and retry.'),
@@ -359,7 +372,7 @@ function apply(ctx) {
                     React.createElement("progress", { "aria-label": name ? `${title} · ${name}` : title, "aria-valuetext": detail, max: total || undefined, value: total ? done : undefined }),
                     React.createElement("small", null, detail)) : React.createElement(React.Fragment, null,
                     React.createElement("strong", null, error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating')),
-                    React.createElement("small", null, t('需要 Python 3.10–3.13（含 venv）和 Git。将下载依赖并安装到独立环境，不修改系统 Python。', 'Requires Python 3.10–3.13 with venv and Git. Downloads dependencies into a private environment without changing system Python.'))),
+                    React.createElement("small", null, t('需要 Git 和 Python 3.10–3.13。Windows 优先检测 DSH 自带的 Python。依赖安装到独立环境。', 'Requires Git and Python 3.10–3.13. Windows checks DSH’s Python first. Dependencies use a private environment.'))),
                 error && React.createElement("small", { className: "pz-warn" }, failures[error] || problem('operation'))),
             stage ? React.createElement(Button, { onClick: () => perform(() => run('cancelInstall')) }, t('取消安装', 'Cancel install'))
                 : React.createElement("div", { className: "pz-inline pz-wrap" },
