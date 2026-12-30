@@ -74,7 +74,10 @@ def install(root):
         wheel = Path(temp) / f"pdf2zh_next-{VERSION}-py3-none-any.whl"
         if hashlib.sha256(wheel.read_bytes()).hexdigest() != PIN["wheelSha256"]:
             sys.exit("Unexpected pdf2zh-next wheel checksum")
-        run(*pip, "install", "--only-binary=:all:", wheel)
+        run(
+            *pip, "install", "--only-binary=:all:",
+            "--constraint", ENGINE / "constraints.txt", wheel,
+        )
 
     stage("patch")
     purelib = subprocess.check_output(

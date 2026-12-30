@@ -1,17 +1,37 @@
 {
   "name": "dsh-pdf2zh",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Local PDF translation workbench, library and task queue for DSH",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zc1378273677-create/dsh-pdf2zh.git"
   },
-  "keywords": ["dsh-plugin", "pdf", "translation", "pdf2zh"],
+  "keywords": [
+    "dsh-plugin",
+    "pdf",
+    "translation",
+    "pdf2zh"
+  ],
   "private": true,
   "files": [
-    "index.js", "service.js", "client.js", "catalog.js", "launcher.js", "library.js", "studio.js",
-    "engine.js", "engine/install.py", "engine/upstream.json", "engine/pdf2zh-next.patch", "worker.py", "cordis.patch.yml",
-    "README.en.md", "BUILD.md", "screenshots.json", "screenshots/*.png"
+    "index.js",
+    "service.js",
+    "client.js",
+    "catalog.js",
+    "launcher.js",
+    "library.js",
+    "studio.js",
+    "engine.js",
+    "engine/install.py",
+    "engine/constraints.txt",
+    "engine/upstream.json",
+    "engine/pdf2zh-next.patch",
+    "worker.py",
+    "cordis.patch.yml",
+    "README.en.md",
+    "BUILD.md",
+    "screenshots.json",
+    "screenshots/*.png"
   ],
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -23,7 +43,12 @@
     "./package.json": "./package.json"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml", "platforms": ["linux"] },
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "linux"
+      ]
+    },
     "client": {
       "platform": "web",
       "inject": [
@@ -34,9 +59,17 @@
       ]
     }
   },
-  "peerDependencies": { "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.4 || ^0.4.0-rc.1" },
-  "peerDependenciesMeta": { "@deepseek-ai/dsh-typert-protocol": { "optional": true } },
-  "devDependencies": { "typescript": "5.9.3" },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.4 || ^0.4.0-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-typert-protocol": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test *.test.js",

@@ -26,7 +26,7 @@ import './studio.js'
 const pkg = JSON.parse(readFileSync('package.json'))
 const shots = JSON.parse(readFileSync('screenshots.json'))
 for (const file of [...Object.values(pkg.exports), pkg.dsh.bundle.patch, ...shots,
-  'service.js', 'worker.py', 'engine/install.py', 'engine/pdf2zh-next.patch']) accessSync(file)
+  'service.js', 'worker.py', 'engine/install.py', 'engine/constraints.txt', 'engine/pdf2zh-next.patch']) accessSync(file)
 JS
 )
 if [[ ${1:-} == --test-engine ]]; then

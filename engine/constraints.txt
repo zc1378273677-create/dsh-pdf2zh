@@ -1,0 +1,5 @@
+# PDFMathTranslate-next 2.10.2 allows older Gradio builds on some resolvers.
+# Keep the tested WebUI pair and the 0.x hub API (HfFolder was removed in 1.0).
+gradio==5.35.0
+gradio-pdf==0.0.22
+huggingface-hub==0.36.2

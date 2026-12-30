@@ -48,7 +48,7 @@ npm run package -- --test-engine
 ```
 
 - `engine/pdf2zh-next.patch` 保留适配代码和回归测试。安装时只应用 `pdf2zh_next/`，测试时另行应用 `tests/`。
-- `engine/upstream.json` 是版本来源，包含上游版本、Git 提交、wheel 与补丁的 SHA-256、适配修订号。`export` 先校验真实 PyPI wheel 能应用补丁，再写入这两个文件。不要把版本号硬编码回 JS、Python 或工作流。传递依赖由 pip 解析，不是全量锁定。
+- `engine/upstream.json` 是版本来源，包含上游版本、Git 提交、wheel 与补丁的 SHA-256、适配修订号。`export` 先校验真实 PyPI wheel 能应用补丁，再写入这两个文件。不要把版本号硬编码回 JS、Python 或工作流。`engine/constraints.txt` 固定经过验证的 Gradio、gradio-pdf 和 huggingface-hub 组合，其他传递依赖由 pip 解析。上游升级时同步检查约束是否仍适用，不能只测试本机已有的环境。
 - 新上游版本从修订号 `1` 开始。同版本修改补丁时自动增加修订号；只改插件界面不会改变修订号。安装路径为 `~/.local/share/dsh-pdf2zh/engine-<版本>-<修订号>/`。新旧引擎隔离，文库不变。不要删除旧引擎目录中的 `pdf2zh_files/`。
 - 手头已有完整的上游仓库和目标标签时，可在 `prepare` 或 `verify` 前设置 `PDF2ZH_REPO=/绝对路径/PDFMathTranslate-next`。脚本只从本地 Git 标签克隆，不读取该仓库未提交的改动。PyPI 校验仍需联网，发布 CI 使用官方仓库。
 
@@ -56,11 +56,10 @@ npm run package -- --test-engine
 
 1. 在 `main` 上执行 `npm version patch --no-git-tag-version`（新功能可用 `minor`），同步修改 `package.json` 和 `package-lock.json`。更新两个 README 的版本及下载链接，新建 `releases/v<版本>.md`，包含同一条版本化 `.tgz` 链接。历史发布说明不改。
 2. 执行 `npm ci --ignore-scripts` 和 `npm run package -- --test-engine`，核对 `git diff`。建议在独立 DSH 配置安装这个 `.tgz`：验证未安装时的横幅、服务设置、取消和重试；完全退出后重开，检查已有引擎与文库，试译一页。真实翻译会发送文本并可能计费。
-3. 提交审核后的代码、文档、锁文件、补丁（若变化）、`client.js` 和发布说明；不要提交 `dist/`、`.venv` 或上游工作目录。工作区干净后执行：
+3. 提交审核后的代码、文档、锁文件、补丁（若变化）、`client.js` 和发布说明；不要提交 `dist/`、`.venv` 或上游工作目录。工作区干净后执行 `git push origin main`。等 [Actions](https://github.com/zc1378273677-create/dsh-pdf2zh/actions) 主分支预检成功，再在同一提交打标签：
 
 ```bash
 version=$(node -p "require('./package.json').version")
-git push origin main
 git tag -a "v$version" -m "dsh-pdf2zh v$version"
 git push origin "refs/tags/v$version"
 ```

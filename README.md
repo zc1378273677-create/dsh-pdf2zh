@@ -10,7 +10,7 @@
 
 [查看文库](screenshots/library.png) · [查看任务队列](screenshots/tasks.png)（截图使用示例数据）
 
-## 安装 v0.4.1
+## 安装 v0.4.2
 
 > **同名插件提醒：** 本项目是 `zc1378273677-create/dsh-pdf2zh`，提供「PDF 翻译」侧栏。`yeahlvy/dsh-pdf2zh` 是另一个提供 `pdf2zh` 工具的项目。两者使用相同的包名，请核对链接中的仓库所有者，并使用不同的 DSH 配置（profile）安装。
 
@@ -19,7 +19,7 @@
 1. 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下面的安装包链接，安装并启用。**从旧版升级时，请从系统托盘完全退出 DSH 后重开。**请使用 `.tgz`，不要使用 GitHub 自动生成的 Source code 压缩包。
 
    ```text
-   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.1/dsh-pdf2zh-0.4.1.tgz
+   https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
    ```
 
 2. 在左侧打开「PDF 翻译」，点击标签栏下方、文件上传区上方浅蓝色提示条右侧的 **[安装翻译引擎](screenshots/install.png)**，也可从右上角「服务设置」安装。插件只在点击后才从 PyPI 下载引擎和依赖，校验引擎安装包的 SHA-256，在独立虚拟环境内应用内置补丁并验证导入。安装可取消、重试；请保持 DSH 运行。浏览文库和上传、导出无需安装引擎。
@@ -28,15 +28,15 @@
 使用 `dsh web` 的用户也可执行以下命令，然后重启对应的宿主。`web` 与桌面端不是同一个配置，桌面端请使用上面的插件页面。
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.1/dsh-pdf2zh-0.4.1.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
 ```
 
 ### 安装位置与排错
 
-**看不到安装按钮？** 如果从旧版切换到 v0.4.1，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
+**看不到安装按钮？** 如果从旧版切换到 v0.4.2，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
 
 - 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-<上游版本>-<适配修订号>/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`、`python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器和 Git，安装后重启 DSH。
-- 安装器只接受预编译的 Python 包，[锁定 PDFMathTranslate-next 版本及校验值](engine/upstream.json)，其余依赖由 pip 解析。可通过 `PIP_INDEX_URL` 指定可信 PyPI 镜像；不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
+- 安装器只接受预编译的 Python 包，[锁定 PDFMathTranslate-next 版本及校验值](engine/upstream.json)，另有 [WebUI 依赖约束](engine/constraints.txt)，其余依赖由 pip 解析。可通过 `PIP_INDEX_URL` 指定可信 PyPI 镜像；不读取用户的 pip 配置文件。若下载失败，请检查网络、磁盘空间及当前 Python / CPU 架构是否有可用的 wheel，然后点击「重试安装」。
 - 原有源码链接安装仍可用：若插件实际位于含 DSH 适配的引擎仓库 `integrations/dsh/` 下，并且已有 `.venv`，则继续使用该引擎根目录。**不要同时启用两份插件**。切换到 Release 前，请先在旧插件中导入需要的历史译文，再停用旧插件；新版继续使用同一用户的文库，不会自动搜索其他仓库。
 
 ## 日常使用
