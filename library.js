@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, createReadStream, lstatSync, mkdirSync } from 'node:fs'
-import { appendFile, chmod, copyFile, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { access, appendFile, chmod, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
+import { dataDir, openExplorer, windows } from './runtime.js'
 
 const exec = promisify(execFile)
 const maxSize = 100 * 1024 * 1024
@@ -32,10 +33,37 @@ function filename(name) {
     if (Buffer.byteLength(title + char) > 200) break
     title += char
   }
+  // Windows reserves device names even with extensions (e.g. CON.en.pdf).
+  if (windows && /^(?:con|prn|aux|nul|conin\$|conout\$|(?:lpt|com)[0-9¹²³]) *(?:\.|$)/iu.test(title)) title = '_' + title
   return (title || 'Document') + '.pdf'
 }
 
+async function checksum(path) {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk)
+  return hash.digest('hex')
+}
+
+// Older releases appended _2, _3, ... for each click. Check those copies
+// too, even if an earlier one has since been removed. Never follow links.
+async function existingExport(dir, name, source) {
+  const ext = extname(name)
+  const pattern = new RegExp(`^${RegExp.escape(name.slice(0, -ext.length))}(?:_[1-9]\\d{0,4})?${RegExp.escape(ext)}$`, windows ? 'i' : '')
+  const candidates = (await readdir(dir)).filter(file => pattern.test(file)).sort((a, b) => a.length - b.length)
+  if (!candidates.length) return
+  const { size } = await lstat(source)
+  let expected
+  for (const file of candidates) {
+    const path = join(dir, file)
+    const stat = await lstat(path).catch(() => null)
+    if (!stat?.isFile() || stat.size !== size) continue
+    expected ??= await checksum(source)
+    if (await checksum(path).catch(() => null) === expected) return path
+  }
+}
+
 async function downloads() {
+  if (windows) return join(homedir(), 'Downloads', 'PDFMathTranslate')
   const { stdout } = await exec('xdg-user-dir', ['DOWNLOAD'], { timeout: 2000 }).catch(() => ({ stdout: '' }))
   const parent = stdout.trim().startsWith('/') ? stdout.trim() : join(homedir(), 'Downloads')
   return join(parent, 'PDFMathTranslate')
@@ -46,12 +74,14 @@ async function downloads() {
 export class Library {
   uploads = new Map()
   covers = Promise.resolve()
-  constructor(root = join(homedir(), '.local/share/dsh-pdf2zh'), downloadDir = downloads) {
+  constructor(root = dataDir, downloadDir = downloads) {
     this.root = root
     this.downloadDir = downloadDir
     mkdirSync(root, { recursive: true, mode: 0o700 })
     const stat = lstatSync(root)
-    check(stat.isDirectory() && stat.uid === process.getuid() && !(stat.mode & 0o077), 'permissions')
+    // LocalAppData inherits the Windows user profile ACL; reject junctions
+    // and symlinks instead of treating Windows mode bits as Unix permissions.
+    check(stat.isDirectory() && (windows || (stat.uid === process.getuid() && !(stat.mode & 0o077))), 'permissions')
     this.db = new DatabaseSync(join(root, 'library.db'))
     this.db.exec(`
       PRAGMA foreign_keys = ON;
@@ -228,7 +258,7 @@ export class Library {
       image = await readFile(dest)
     } else {
       // Optional Poppler helper: browsing the library never starts Python.
-      const { stdout } = await exec('pdftoppm', ['-singlefile', '-scale-to', '260', '-jpeg', this.original(doc.id)], { encoding: 'buffer', timeout: 6000, maxBuffer: 200_000 })
+      const { stdout } = await exec('pdftoppm', ['-singlefile', '-scale-to', '260', '-jpeg', this.original(doc.id)], { encoding: 'buffer', windowsHide: true, timeout: 6000, maxBuffer: 200_000 })
       check(stdout.length > 0 && stdout.length <= 200_000)
       image = stdout
       await writeFile(dest, image, { mode: 0o600, flag: 'wx' }).catch(() => {})
@@ -236,7 +266,39 @@ export class Library {
     return image.toString('base64')
   }
 
-  async exportFile({ id, job, kind }) {
+  get customExportDir() {
+    return this.db.prepare("SELECT value FROM prefs WHERE key='exportDir'").get()?.value
+  }
+  async exportSettings() {
+    const dir = this.customExportDir
+    return { path: dir ?? await this.downloadDir(), custom: !!dir }
+  }
+  async validateExportDir(path) {
+    // Only a host picker can supply this path. Keep exports out of the
+    // managed library/venv and never recreate missing external directories.
+    check(typeof path === 'string' && isAbsolute(path) && !/[\0\r\n]/.test(path), 'exportDir')
+    if (windows) check(/^[A-Za-z]:[\\/]/.test(path), 'exportDir')
+    try {
+      check((await lstat(path)).isDirectory(), 'exportDir')
+      const dir = await realpath(path)
+      const fromRoot = relative(await realpath(this.root), dir)
+      check(isAbsolute(fromRoot) || fromRoot === '..' || fromRoot.startsWith('..' + sep), 'exportDir')
+      await access(dir, constants.R_OK | constants.W_OK | (windows ? 0 : constants.X_OK))
+      return dir
+    } catch { throw new UserError('exportDir') }
+  }
+  async setExportDir(path) {
+    if (path === null) {
+      this.db.prepare("DELETE FROM prefs WHERE key='exportDir'").run()
+    } else {
+      const dir = await this.validateExportDir(path)
+      check(!this.closed)
+      // Non-numeric absolute paths retain TEXT storage in the existing prefs table.
+      this.db.prepare("INSERT OR REPLACE INTO prefs VALUES ('exportDir', ?)").run(dir)
+    }
+  }
+
+  async exportFile({ id, job, kind, details }) {
     const doc = this.doc(id)
     let source = this.original(id), name = doc.name
     if (kind !== 'original') {
@@ -246,23 +308,41 @@ export class Library {
       name = `${doc.name.slice(0, -4)}.${version.options.to || 'translated'}.${types[kind]}`
     }
     check(await regular(source), 'missingDoc')
-    const dir = await this.downloadDir()
-    await mkdir(dir, { recursive: true, mode: 0o700 })
-    check((await lstat(dir)).isDirectory(), 'permissions')
+    const custom = kind !== 'original' && this.customExportDir
+    const dir = custom || await this.downloadDir()
+    if (custom) {
+      // A parent may have been redirected since the user picked the folder.
+      check(await this.validateExportDir(dir) === dir, 'exportDir')
+    } else {
+      await mkdir(dir, { recursive: true, mode: 0o700 })
+      check((await lstat(dir)).isDirectory(), 'permissions')
+    }
+    const result = (path, duplicate) => {
+      this.lastExportDir = dir
+      return details === true ? { path, duplicate } : path
+    }
+    const existing = await existingExport(dir, name, source)
+    if (existing) return result(existing, true)
     for (let n = 1; n <= 10000; n++) {
       const path = join(dir, n === 1 ? name : name.replace(/\.[^.]+$/, `_${n}$&`))
       try {
         await copyFile(source, path, constants.COPYFILE_EXCL)
-        await chmod(path, 0o600)
-        return path
-      } catch (e) { if (e.code !== 'EEXIST') throw e }
+        if (!windows) await chmod(path, 0o600)
+        return result(path, false)
+      } catch (e) {
+        if (custom && ['EACCES', 'EPERM', 'EROFS', 'ENOENT'].includes(e.code)) throw new UserError('exportDir')
+        if (e.code !== 'EEXIST') throw e
+      }
     }
     throw new UserError('export')
   }
 
   async openFolder(id) {
-    const dir = id ? this.folder(this.doc(id).id) : await this.downloadDir()
+    // The saved-file banner must keep opening the actual export location
+    // even if the user changes the preference afterwards.
+    const dir = id ? this.folder(this.doc(id).id) : this.lastExportDir ?? await this.downloadDir()
     check((await lstat(dir)).isDirectory())
+    if (windows) return openExplorer(dir)
     await exec('xdg-open', [dir], { timeout: 6000 })
   }
 

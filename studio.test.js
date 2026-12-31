@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -12,7 +12,7 @@ import { Studio } from './studio.js'
 const options = { from: 'en', to: 'zh-CN', model: 'auto', pages: '1-3,5', dual: true }
 const bytes = tag => Buffer.from(`%PDF-1.7\n${tag}\n%%EOF`)
 
-async function fixture(t) {
+async function fixture(t, directoryPicker) {
   const root = await mkdtemp(join(tmpdir(), 'pdf2zh-studio-'))
   const library = new Library(join(root, 'data'), () => join(root, 'downloads'))
   const workers = []
@@ -21,7 +21,7 @@ async function fixture(t) {
     { provider: 'openai-codex', id: 'catalog-model', name: 'Codex model' },
   ]
   const engine = { installed: true, root, cancel() {} }
-  const studio = new Studio({ library, models, engine, spawnWorker() {
+  const studio = new Studio({ library, models, engine, directoryPicker, spawnWorker() {
     const worker = new EventEmitter()
     worker.stdin = new PassThrough()
     worker.stdio = { 3: new PassThrough() }
@@ -60,9 +60,16 @@ test('upload is local, content-addressed, bounded and does not overwrite downloa
   await assert.rejects(call('export', { id: '../../', kind: 'original' }), /missingDoc/)
   const args = { id, kind: 'original' }
   assert.equal(await call('export', args), join(root, 'downloads/one.pdf'))
-  const second = await call('export', args)
-  assert.equal(second, join(root, 'downloads/one_2.pdf'))
+  const first = join(root, 'downloads/one.pdf')
+  assert.deepEqual(await call('export', { ...args, details: true }), { path: first, duplicate: true })
+  await writeFile(first, bytes('two')) // same size, different content
+  const second = join(root, 'downloads/one_2.pdf')
+  assert.deepEqual(await call('export', { ...args, details: true }), { path: second, duplicate: false })
+  assert.deepEqual(await readFile(first), bytes('two'))
   assert.deepEqual(await readFile(second), bytes('one'))
+  await rm(first)
+  assert.deepEqual(await call('export', { ...args, details: true }), { path: second, duplicate: true })
+  await assert.rejects(lstat(first), { code: 'ENOENT' })
   assert.equal(workers.length, 0)
 })
 
@@ -209,4 +216,124 @@ test('explicit provider, concurrency and QPS are validated and pinned per job', 
   assert.equal(override.concurrency, 8)
   assert.equal(override.qps, 2)
   assert.deepEqual((await call('status')).defaultRates, { concurrency:1, qps:0 })
+})
+
+test('export keeps non-ASCII names and avoids Windows devices and paths', async t => {
+  const { call, upload, root } = await fixture(t)
+  const { id } = await upload('unicode', '目录/论文 版本.pdf')
+  const save = () => call('export', { id, kind: 'original' })
+  assert.equal(await save(), join(root, 'downloads/论文 版本.pdf'))
+  if (process.platform === 'win32') {
+    await call('rename', { id, name: '..\\COM1.en.pdf' })
+    assert.equal(await save(), join(root, 'downloads/_COM1.en.pdf'))
+  }
+})
+
+test('a picked folder persists for mono, dual and glossary exports only; reset preserves existing files', async t => {
+  let selection
+  const { root, library, studio, call } = await fixture(t, () => ({ kind: 'native', pick: async () => selection }))
+  const original = join(root, 'downloads')
+  assert.deepEqual(await call('exportDirectory'), { path: original, custom: false })
+  const src = join(root, 'import', randomUUID())
+  selection = join(root, '译文 和术语表')
+  await mkdir(selection)
+  const dir = await realpath(selection)
+  await mkdir(src, { recursive: true })
+  await writeFile(join(src, '论文.pdf'), bytes('original'))
+  for (const kind of ['mono', 'dual']) await writeFile(join(src, `论文.zh-CN.${kind}.pdf`), bytes(kind))
+  await writeFile(join(src, '论文.zh-CN.glossary.csv'), 'word,词')
+  await library.importLegacy(join(root, 'import'))
+  const [{ id: job, doc: id }] = library.list().jobs
+  const expected = { path: dir, custom: true }
+  assert.deepEqual(await call('exportDirectory', { mode: 'choose', path: root }), expected)
+  selection = null
+  assert.equal(await call('exportDirectory', { mode: 'choose' }), null)
+  assert.deepEqual(await call('exportDirectory'), expected)
+  assert.equal(await call('export', { id, kind: 'original' }), join(original, '论文.pdf'))
+  assert.equal(await call('export', { id, job, kind: 'mono', path: root }), join(dir, '论文.zh-CN.mono.pdf'))
+  await studio.close()
+  const reopened = new Library(library.root, () => original)
+  const again = new Studio({ library: reopened })
+  assert.deepEqual(await again.run({ action: 'exportDirectory' }), expected)
+  const save = kind => again.run({ action: 'export', id, job, kind })
+  assert.equal(await save('dual'), join(dir, '论文.zh-CN.dual.pdf'))
+  const csv = await save('glossary')
+  assert.equal(csv, join(dir, '论文.zh-CN.glossary.csv'))
+  assert.equal(await save('glossary'), csv)
+  await assert.rejects(lstat(join(dir, '论文.zh-CN.glossary_2.csv')), { code: 'ENOENT' })
+  assert.deepEqual(await again.run({ action: 'exportDirectory', mode: 'reset' }), { path: original, custom: false })
+  assert.equal(reopened.lastExportDir, dir)
+  assert.equal(await save('glossary'), join(original, '论文.zh-CN.glossary.csv'))
+  assert.equal(await readFile(csv, 'utf8'), 'word,词')
+  await again.close()
+})
+
+test('only a host picker can set the folder; stale, redirected and library destinations fail closed', async t => {
+  let selection
+  const { root, library, studio, call, upload, workers } = await fixture(t, () => ({ kind: 'native', pick: () => selection }))
+  const choose = () => call('exportDirectory', { mode: 'choose' })
+  await assert.rejects(call('exportDirectory', { mode: 'set', path: root }), /invalid/)
+  const link = join(root, 'redirect')
+  const dir = join(root, 'papers')
+  await mkdir(dir)
+  await symlink(dir, link, process.platform === 'win32' ? 'junction' : 'dir')
+  for (selection of [link, library.root, library.staging, 'relative', join(root, 'missing'), join(library.root, 'library.db')]) {
+    await assert.rejects(choose(), /exportDir/)
+  }
+  assert.equal((await call('exportDirectory')).custom, false)
+  selection = dir
+  await choose()
+  const { id } = await upload('paper')
+  await call('enqueue', { ids: [id], options })
+  workers[0].send({ type: 'ready' })
+  const job = (await call('status')).current.id
+  await mkdir(library.version(id, job), { recursive: true })
+  await writeFile(join(library.version(id, job), 'dual.pdf'), bytes('translation'))
+  workers[0].send({ type: 'finish', outputs: ['dual'] })
+  await rm(dir, { recursive: true })
+  await assert.rejects(call('export', { id, job, kind: 'dual' }), /exportDir/)
+  await assert.rejects(lstat(dir), { code: 'ENOENT' })
+  studio.directoryPicker = () => ({ kind: 'browse' })
+  await assert.rejects(choose(), /picker/)
+  assert((await call('exportDirectory')).custom)
+  await call('exportDirectory', { mode: 'reset' })
+  assert.equal(await call('export', { id, job, kind: 'dual' }), join(root, 'downloads/paper.zh-CN.dual.pdf'))
+})
+
+test('a pending native folder chooser does not block uploads, cannot overlap and closes with DSH', async t => {
+  const pick = signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(Error('closed'))))
+  const { studio, call, upload } = await fixture(t, () => ({ kind: 'native', pick }))
+  const pending = call('exportDirectory', { mode: 'choose' })
+  await assert.rejects(call('exportDirectory', { mode: 'choose' }), /busy/)
+  await assert.rejects(call('exportDirectory', { mode: 'reset' }), /busy/)
+  await upload('file')
+  assert.equal((await call('status')).docs.length, 1)
+  await studio.close()
+  assert.equal(await pending, null)
+})
+
+test('worker startup failures surface safe diagnostics and allow a retry', async t => {
+  const { call, studio, workers } = await fixture(t)
+  const log = []
+  studio.logger = { warn: message => log.push(message) }
+  for (const [code, reason] of [[81, 'startupImport'], [82, 'startupAssets'], [83, 'startupCache'], [84, 'startupNetwork']]) {
+    await call('start')
+    workers.at(-1).emit('exit', code)
+    assert.equal((await call('status')).error, reason)
+    assert.match(log.at(-1), new RegExp(reason))
+  }
+  await call('start')
+  workers.at(-1).send({ type: 'ready' })
+  assert.equal((await call('status')).error, null)
+})
+
+test('asset status is scoped to startup and never forwards download URLs', async t => {
+  const { call, workers } = await fixture(t)
+  await call('start')
+  const worker = workers[0]
+  worker.send({ type: 'assets', kind: 'fonts', source: 'github', done: 1, total: 3, url: 'https://secret@host' })
+  worker.send({ type: 'assets', kind: 'fonts', source: 'https://secret@host', done: 2, total: 3 })
+  assert.deepEqual((await call('status')).assets, { kind: 'fonts', source: 'github', done: 1, total: 3, received: 0, size: 0 })
+  worker.send({ type: 'ready' })
+  assert.equal((await call('status')).assets, null)
 })

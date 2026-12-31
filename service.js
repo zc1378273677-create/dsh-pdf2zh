@@ -5,17 +5,18 @@ import { UserError } from './library.js'
 import { Studio } from './studio.js'
 
 // Apply @Remote's standard initializer without compiling the host plugin.
-export class PdfWebUI extends TypertRemoteService {
-  constructor(ctx) {
+class PdfWebUI extends TypertRemoteService {
+  constructor(ctx, bridgeEnv) {
     super(ctx, 'pdf2zh')
     for (const name of ['ensure', 'dispatch']) {
       Remote(this[name], { kind: 'method', name, addInitializer: init => init.call(this) })
     }
     const studio = new Studio({
-      models: () => catalog(ctx.get('llm')),
+      bridgeEnv, logger: ctx.logger('dsh-pdf2zh'), models: () => catalog(ctx.get('llm')),
+      directoryPicker: () => ctx.get('directoryPicker')?.capability(),
     })
     this.studio = studio
-    this.launcher = createLauncher(studio.engine.root)
+    this.launcher = createLauncher(studio.engine.root, 7860, undefined, bridgeEnv)
     ctx.effect(() => this.launcher.close)
     ctx.effect(() => () => studio.close())
   }
@@ -36,5 +37,12 @@ export class PdfWebUI extends TypertRemoteService {
       // Never relay an arbitrary process error, local path or model response.
       return { error: error instanceof UserError ? error.message : 'operation' }
     }
+  }
+}
+
+// Keep the per-instance pipe capability out of serializable plugin config.
+export function panelFor(bridgeEnv) {
+  return class extends PdfWebUI {
+    constructor(ctx) { super(ctx, bridgeEnv) }
   }
 }

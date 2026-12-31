@@ -40,7 +40,7 @@ test('only reuse a DSH WebUI, never stop a manually launched instance', async t 
   assert.equal(server.listening, true)
 })
 
-test('cold start runs one fixed local CLI, without opening the system browser', async t => {
+test('cold start runs one fixed local CLI, without opening the system browser', { skip: process.platform === 'win32' }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'pdf2zh-launch-'))
   const server = createServer()
   const port = await listen(server)

@@ -147,15 +147,26 @@
 .pz .pz-modal>.pz-row:first-child {font-size:17px}
 .pz .pz-modal p {font-size:14px;line-height:1.8;color:var(--muted)}
 .pz .pz-modal .pz-task {padding:14px;border-radius:11px}
+.pz .pz-destination {display:grid;gap:7px;min-width:0;padding:0 0 16px;border-bottom:1px solid var(--line)}
+.pz .pz-destination .pz-path {font-size:13px;overflow-wrap:anywhere;max-height:6em;overflow:auto}
 .pz .pz-msg {background:var(--light);padding:10px 12px;font-size:13px;overflow-wrap:anywhere;border-radius:10px;margin:0 0 16px}
 .pz .pz-modal .pz-msg {margin:0}
 .pz .pz-engine {background:var(--soft);padding:14px 16px}
 .pz .pz-engine .pz-grow {flex:1 1 320px}
-.pz .pz-engine small {margin-top:3px}
+.pz .pz-engine small {margin-top:3px;font-variant-numeric:tabular-nums}
+.pz .pz-engine b {color:var(--accent);font-variant-numeric:tabular-nums}
+.pz .pz-engine progress {display:block;margin:7px 0 5px;appearance:none}
+.pz .pz-engine progress:indeterminate {background:linear-gradient(100deg,var(--light) 30%,color-mix(in srgb,var(--blue) 40%,transparent) 50%,var(--light) 70%) 100% 0/300% 100%}
+.pz .pz-engine progress:indeterminate::-webkit-progress-bar {background:transparent}
+@keyframes pz-wait {to {background-position:0 0}}
+@media (prefers-reduced-motion:no-preference) {
+  .pz .pz-engine progress:indeterminate {animation:pz-wait 1.8s linear infinite}
+}
+.pz .pz-engine label {color:var(--muted)}
 .pz .pz-engine .pz-btn {color:var(--accent)}
 .pz .pz-engine .pz-install {background:var(--blue);border-color:transparent;color:white}
 .pz .pz-engine .pz-install:not(:disabled):hover {background:#3556c4;color:white}
-.pz .pz-notice {width:fit-content;max-width:90%;position:sticky;bottom:22px;margin:0 auto;padding:11px 16px;color:var(--bg);background:var(--ink);border-radius:12px;box-shadow:0 4px 20px #0002;pointer-events:none;font-size:13px;overflow-wrap:anywhere}
+.pz .pz-notice {width:fit-content;max-width:90%;position:sticky;bottom:22px;margin:0 auto;padding:11px 16px;color:#fff;-webkit-text-fill-color:#fff;background:#242834;border-radius:12px;box-shadow:0 4px 20px #0002;pointer-events:none;font-size:13px;overflow-wrap:anywhere}
 .pz .pz-notice.error {background:#b9423c;color:#fff}
 .pz:has(dialog[open])>.pz-notice {display:none}
 @container pz (max-width:875px) {

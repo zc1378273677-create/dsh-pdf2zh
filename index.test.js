@@ -6,14 +6,14 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { catalog } from './catalog.js'
 import { startBridge } from './index.js'
+import { windows } from './runtime.js'
 
 const prompt = { model: 'test', messages: [{ role: 'user', content: 'Translate {v1}' }] }
 const path = '/v1/chat/completions'
 
 async function bridge(t, stream) {
   const directory = await mkdtemp(join(tmpdir(), 'pdf2zh-'))
-  const socketPath = join(directory, 'chat.sock')
-  const close = await startBridge({
+  const { close, socketPath, env } = await startBridge({
     listModels: async provider => [{ id: 'test', provider }],
     isModelInCatalog: async (provider, id) => ['openai-codex','senx'].includes(provider) && id === 'test',
     stream,
@@ -22,9 +22,10 @@ async function bridge(t, stream) {
     close()
     await rm(directory, { recursive: true, force: true })
   })
-  function send(url, body) {
+  const headers = windows ? { authorization: `Bearer ${env.PDF2ZH_DSH_TOKEN}` } : {}
+  function send(url, body, auth = headers) {
     return new Promise((resolve, reject) => {
-      const req = request({ socketPath, path: url, method: body ? 'POST' : 'GET' }, res => {
+      const req = request({ socketPath, path: url, headers: auth, method: body ? 'POST' : 'GET' }, res => {
         let text = ''
         res.setEncoding('utf8')
         res.on('data', chunk => { text += chunk })
@@ -34,7 +35,7 @@ async function bridge(t, stream) {
       req.end(JSON.stringify(body))
     })
   }
-  return { socketPath, send, directory }
+  return { socketPath, send, directory, headers }
 }
 
 test('private socket and default provider, one user prompt, no tools or reasoning', async t => {
@@ -48,8 +49,15 @@ test('private socket and default provider, one user prompt, no tools or reasonin
     yield { type: 'usage', usage: { inputTokens: 6, cacheReadTokens: 4, outputTokens: 3 } }
     yield { type: 'finish', reason: { kind: 'stop' } }
   })
-  assert.equal((await stat(socketPath)).mode & 0o777, 0o600)
-  await assert.rejects(startBridge({}, directory), { code: 'EADDRINUSE' })
+  if (windows) {
+    assert.ok(socketPath.startsWith('\\\\.\\pipe\\dsh-pdf2zh-'))
+    assert.equal((await send('/v1/models', null, {})).status, 401)
+    assert.equal((await send(path, prompt, { authorization: 'Bearer ' + '0'.repeat(64) })).status, 401)
+    assert.equal(call, undefined)
+  } else {
+    assert.equal((await stat(socketPath)).mode & 0o777, 0o600)
+    await assert.rejects(startBridge({}, directory), { code: 'EADDRINUSE' })
+  }
   assert.equal((await send('/v1/models')).data.data[0].id, 'test')
   const { data, status } = await send(path, prompt)
   assert.equal(status, 200)
@@ -91,13 +99,13 @@ test('disconnect cancels the DSH call', { timeout: 3000 }, async t => {
   const ready = new Promise(resolve => { started = resolve })
   let cancelled
   const stopped = new Promise(resolve => { cancelled = resolve })
-  const { socketPath } = await bridge(t, async function* ({ signal }) {
+  const { socketPath, headers } = await bridge(t, async function* ({ signal }) {
     signal.addEventListener('abort', cancelled, { once: true })
     started()
     await stopped
     yield { type: 'finish', reason: { kind: 'aborted' } }
   })
-  const req = request({ socketPath, method: 'POST', path })
+  const req = request({ socketPath, headers, method: 'POST', path })
   req.on('error', () => {}) // expected on the caller's side after destroy()
   req.end(JSON.stringify(prompt))
   await ready

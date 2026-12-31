@@ -11,13 +11,17 @@ trap 'rm -rf "$work"' EXIT
 asset="dsh-pdf2zh-$(node -p "require('./package.json').version").tgz"
 node build.mjs
 node --test *.test.js
-python3 scripts/upstream.py verify
+python3 -m venv "$work/builder"
+builder="$work/builder/bin/python"
+"$builder" -Im pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r scripts/wheel-requirements.txt
+"$builder" -I scripts/upstream.py verify --bundle
 node "$npm_execpath" pack --silent --ignore-scripts --pack-destination "$work"
 (
   cd "$work"
   tar -xzf "$asset"
   sha256sum "$asset" > SHA256SUMS
   cd package
+  (cd engine/bundle && sha256sum -c SHA256SUMS)
   node --input-type=module <<'JS'
 import { accessSync, readFileSync } from 'node:fs'
 import './index.js'

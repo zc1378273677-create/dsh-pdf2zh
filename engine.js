@@ -1,74 +1,157 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { executable, stopTree, windows } from './runtime.js'
 
 export const pluginDir = dirname(realpathSync(fileURLToPath(import.meta.url)))
 const pin = JSON.parse(readFileSync(join(pluginDir, 'engine/upstream.json'), 'utf8'))
-const interpreters = ['python3.12', 'python3.13', 'python3.11', 'python3.10', 'python3']
-const stages = new Set(['directory', 'git', 'venv', 'packages', 'patch', 'verify'])
+const versions = ['3.12', '3.13', '3.11', '3.10']
+// Only consider the host's own runtime locations. No registry edits or
+// client-provided paths. install.py checks each interpreter before using it.
+export function interpreterCandidates(win = windows, env = process.env) {
+  if (!win) return [...versions.map(version => [`python${version}`]), ['python3']]
+  const home = env.DSH_HOME?.trim() || join(homedir(), '.dsh')
+  const roots = [env.DSH_PRIMARY_RUNTIME, join(home, 'dsh-runtimes', 'dsh-primary-runtime')]
+  const bundled = [...new Set(roots.filter(path => path && isAbsolute(path))
+    .map(path => join(path, 'dependencies', 'python', 'python.exe')))]
+  return [...bundled.filter(path => existsSync(path)).map(path => [path]),
+    ...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
+}
+const issues = new Set(['pythonSsl', 'pythonSqlite', 'venv', 'timeout', 'forbidden', 'certificate', 'network', 'wheel', 'disk', 'permissions'])
+const stages = new Set(['directory', 'bundle', 'venv', 'probe', 'packages', 'verify'])
+const packageIndexes = new Map(Object.entries(JSON.parse(readFileSync(join(pluginDir, 'engine/indexes.json'), 'utf8'))))
+
+// Treat installer stdout as a narrow protocol. Never expose arbitrary pip
+// output (or extra JSON fields containing paths or index credentials) to DSH.
+function packageProgress(line) {
+  if (!line.startsWith('{') || line.length > 256) return
+  let data
+  try { data = JSON.parse(line) } catch { return }
+  const { phase, name, count, done, total } = data
+  const named = typeof name === 'string' && /^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$/i.test(name)
+  if (phase === 'cached' && named) return { phase, name }
+  if (phase === 'resolve' && named && Number.isSafeInteger(count) && count > 0) return { phase, name, count }
+  if (phase !== 'install' && !(phase === 'download' && named)) return
+  const info = phase === 'install' ? { phase } : { phase, name }
+  if (done === undefined && total === undefined) return info
+  if (!Number.isSafeInteger(done) || !Number.isSafeInteger(total) || done < 0 || total < 0) return
+  if (total ? done > total : phase !== 'download') return
+  return { ...info, done, total }
+}
+
+function managed(root) {
+  return existsSync(join(root, '.ready')) && existsSync(executable(root, 'python')) &&
+    existsSync(executable(root, 'pdf2zh_next'))
+}
 
 // Only a plugin linked from the original integrations/dsh tree may use its
 // parent venv. Never discover executables by walking up from node_modules.
 export class Engine {
   stage = null
+  progress = null
   error = null
   constructor(dataDir, plugin = pluginDir) {
     const project = resolve(plugin, '../..')
     this.source = plugin === join(project, 'integrations/dsh') &&
       existsSync(join(project, 'pdf2zh_next/translator/translator_impl/dsh.py')) &&
-      existsSync(join(project, '.venv/bin/python'))
-    this.root = this.source ? project : join(dataDir, `engine-${pin.version}-${pin.revision}`)
+      existsSync(executable(project, 'python'))
+    // This revision adds only a Windows transport. Reuse a complete compatible
+    // Linux installation without forcing another download on existing users.
+    const root = revision => join(dataDir, `engine-${pin.version}-${revision}`)
+    this.root = this.source ? project : root(pin.revision)
+    if (!windows && !this.source && !this.installed && pin.compatibleLinuxRevision) {
+      const prior = root(pin.compatibleLinuxRevision)
+      if (managed(prior)) this.root = prior
+    }
   }
 
   get installed() {
-    return existsSync(join(this.root, '.venv/bin/python')) && (this.source ||
-      (existsSync(join(this.root, '.ready')) && existsSync(join(this.root, '.venv/bin/pdf2zh_next'))))
+    return this.source ? existsSync(executable(this.root, 'python')) : managed(this.root)
+  }
+
+  // The host may already point at a private index. Expose only IDs; its URL
+  // may include credentials. Do not accept arbitrary URLs from the panel.
+  get indexes() {
+    const keys = ['auto', ...packageIndexes.keys()]
+    if (process.env.PIP_INDEX_URL) keys.unshift('default')
+    return keys
   }
 
   get status() {
-    return { ready: this.installed, stage: this.stage, error: this.error }
+    const status = { ready: this.installed, stage: this.stage, error: this.error }
+    if (!status.ready) status.indexes = this.indexes
+    if (this.stage) status.index = this.index
+    if (this.progress) status.progress = this.progress
+    return status
+  }
+
+  onInstallerLine(line) {
+    if (stages.has(line)) {
+      this.stage = line
+      this.progress = null
+    } else if (this.stage === 'probe' && this.index === 'auto' && line.startsWith('index:') && packageIndexes.has(line.slice(6))) {
+      this.index = line.slice(6)
+    } else if (line.startsWith('error:') && issues.has(line.slice(6))) {
+      this.issue = line.slice(6)
+    } else if (this.stage === 'packages') {
+      const info = packageProgress(line)
+      if (info) this.progress = info
+    }
   }
 
   // Installation is explicit and outlives a panel mount. Do not block RPCs
   // (including uploads, polling and cancellation) while pip downloads packages.
-  install() {
+  install(index = this.indexes[0]) {
     if (this.pending || this.source || this.installed) return
-    this.stage = 'python'
+    if (!this.indexes.includes(index)) throw Error('invalid')
+    this.index = index
     this.error = null
     this.cancelled = false
     this.pending = this.setup().catch(() => { this.error = this.stage }).finally(() => {
       if (this.cancelled || this.installed) this.error = null
-      this.stage = this.pending = this.child = null
+      this.stage = this.progress = this.pending = this.child = null
     })
   }
 
   async setup() {
-    for (const python of interpreters) {
-      const child = this.child = spawn(python, ['-I', join(pluginDir, 'engine/install.py'), this.root], {
-        detached: true, stdio: ['ignore', 'pipe', 'ignore'],
+    const flags = this.index === 'auto' ? ['--auto'] : []
+    const url = packageIndexes.get(this.index)
+    const env = url ? { ...process.env, PIP_INDEX_URL: url } : process.env
+    let rejected
+    for (const [python, ...args] of interpreterCandidates()) {
+      this.issue = null
+      this.stage = 'python'
+      this.progress = null
+      const child = this.child = spawn(python, [...args, '-I', join(pluginDir, 'engine/install.py'), this.root, ...flags], {
+        env, detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
       })
       const lines = createInterface({ input: child.stdout })
-      lines.on('line', value => { if (stages.has(value)) this.stage = value })
+      lines.on('line', value => this.onInstallerLine(value))
       const code = await new Promise(resolve => {
         child.once('error', () => resolve(78))
         child.once('close', resolve)
       })
       if (this.cancelled) return
-      if (code === 78 || code === 79) continue // Unsupported Python or no venv support
+      // A Windows py launcher may exist without the requested runtime. Never
+      // retry another interpreter once an actual installation has failed.
+      if (code === 79 && this.stage === 'venv') {
+        rejected ??= this.issue || 'venv'
+        continue
+      }
+      if (code === 78 || this.stage === 'python') continue
       if (code === 0 && this.installed) return
-      break
+      this.error = this.issue || this.stage
+      return
     }
-    this.error = this.stage
+    this.error = rejected || 'python'
   }
 
   async cancel() {
     this.cancelled = true
-    // pip and venv are children of our dedicated process group on Linux.
-    if (this.child?.pid) {
-      try { process.kill(-this.child.pid, 'SIGTERM') } catch { /* already exited */ }
-    }
+    await stopTree(this.child)
     await this.pending
   }
 }

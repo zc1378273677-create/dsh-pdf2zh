@@ -4,7 +4,7 @@
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
-**Linux:** [Stable v0.4.2](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.4.2) · **Windows x64 / Linux:** [Release candidate v0.5.0-rc.6](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0-rc.6)
+**Windows x64 / Linux** · [Stable v0.5.0](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0)
 
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
@@ -21,10 +21,10 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 
 1. Identify my OS and active DSH profile (desktop or web). Ask if unsure.
    Do not downgrade or overwrite a different plugin with the same name.
-2. On Linux default to stable v0.4.2. On Windows x64 ask before using v0.5.0-rc.6.
+2. Use stable v0.5.0 on Linux or Windows x64. Stop and let me know on other platforms.
 3. Verify the .tgz against SHA256SUMS from the same release, then install and enable it.
    Keep TLS verification enabled.
-4. Check Python. Only Linux stable v0.4.2 needs Git. The release candidate does not.
+4. Check Python. Git is not needed to install the engine.
    On Windows try DSH's Python first. Do not edit the registry.
    Ask before installing system software or restarting DSH. Reuse a working engine or
    install it from the Translate PDF panel.
@@ -41,7 +41,7 @@ All screenshots use sample data. Click an image to enlarge it.
 | :---: | :---: |
 | [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Queue, progress and completed jobs](screenshots/queue.png)](screenshots/tasks.png) |
 
-**Release candidate v0.5.0-rc.6** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
+**Stable v0.5.0** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
 
 | Service settings · Index and export folder | Document details · Versions and glossaries |
 | :---: | :---: |
@@ -49,52 +49,53 @@ All screenshots use sample data. Click an image to enlarge it.
 
 ## Manual setup
 
-In DSH Desktop, open **Plugins → Add plugin**, paste **one** URL below, then install and enable the plugin. After upgrading, quit DSH from the system tray and restart it.
+In DSH Desktop, open **Plugins → Add plugin**, paste the URL below, then install and enable the plugin. After upgrading, quit DSH from the system tray and restart it.
 
-**Linux · Stable v0.4.2**
-
-```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
-```
-
-**Windows x64 / Linux · Release candidate v0.5.0-rc.6**
+**Windows x64 / Linux · Stable v0.5.0**
 
 ```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.6/dsh-pdf2zh-0.5.0-rc.6.tgz
+https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0/dsh-pdf2zh-0.5.0.tgz
 ```
 
 1. **Check prerequisites.** Use a local DSH host with `node:sqlite`, panel support and a configured text model. Allow at least 3 GB of free space. The engine requires Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`.
    - **Windows:** No Git required. The installer tries DSH's Python first, without registry changes. Only install [Python 3.12 x64](https://www.python.org/downloads/windows/) if there is no working interpreter. Restart DSH after installing new software.
-   - **Linux:** Only stable v0.4.2 requires Git. Some distributions require a separate `python3-venv` package.
-2. **Set up the engine.** Go to **Translate PDF → Service settings → Install engine**. Compatible engines are reused. The release candidate checks download mirrors automatically. A configured host `PIP_INDEX_URL` still takes priority by default.
+   - **Linux:** Some distributions require a separate `python3-venv` package.
+2. **Set up the engine.** Go to **Translate PDF → Service settings → Install engine**. Compatible engines are reused. The installer checks download mirrors automatically. A configured host `PIP_INDEX_URL` still takes priority by default.
 3. **Try one page.** Choose a PDF you can share, the target language, a model and the first page. The first launch may download fonts and layout models. Export from Tasks or the library when the job finishes.
 
 > **Installation tips:** Use this repository's `.tgz`, not GitHub's source archive. If DSH reports a certificate error while adding the plugin, download and verify the `.tgz` in a browser, then add it by local path. Keep TLS verification enabled. A different project offers a `pdf2zh` tool under the same package name. Use separate profiles if you need both.
 
-### Linux stable v0.4.2 · Installation details
+### Windows x64 / Linux v0.5.0 · Installation details
 
-[Find the install button](screenshots/install.png) · [Switch to Windows x64 / Linux release candidate instructions](https://github.com/zc1378273677-create/dsh-pdf2zh/blob/v0.5.0-rc.4/README.en.md)
+[Find the install button](screenshots/install.png)
 
-The installer verifies the engine wheel against the [pinned SHA-256](engine/upstream.json), applies the bundled adapter in a private virtual environment and checks imports. Keep DSH running. Browsing, uploading and exporting do not require the engine.
+The installer checks the bundled engine wheel’s SHA-256, downloads third-party dependencies, installs into a private virtual environment and checks imports. The adapter is built from the [pinned upstream wheel and patch](engine/upstream.json) before release. No Git is needed on the user’s machine. Keep DSH running. Browsing, uploading and exporting do not require the engine.
+
+**Package index:** After you click Install, Automatic checks PyPI, Huawei Cloud, Tsinghua, USTC and Aliyun for the required Gradio version and samples the first 32 KiB of each wheel. The first valid response wins. If none succeeds within about six seconds, pip tries PyPI. Manual and host selections skip probing. The installer uses one index, a 120-second socket timeout and up to five retries. It does not change system settings.
+
+**First startup:** Missing BabelDOC CMaps, fonts and layout models use independent probes across available ModelScope, HF Mirror, GitHub and Hugging Face endpoints. Files download one at a time with SHA3-256 verification, automatic fallback and progress. Verified files are reused. The tokenizer still manages its own cache.
+
+**Setup progress:** [Downloads](screenshots/download-progress.png) show bytes and a percentage for the current file when available. With older pip, small files, cached wheels or unknown totals, the panel shows available package names, byte counts or cache status instead. [Installation](screenshots/install-progress.png) counts packages installed before verifying the engine. Compatible engines are reused.
 
 For `dsh web` only, you can instead install from the command line and restart the web host. Desktop uses a separate profile.
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0/dsh-pdf2zh-0.5.0.tgz
 ```
 
-If the banner is missing after upgrading to v0.4.2, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
+If the banner is missing after upgrading to v0.5.0, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
 
-If setup fails, check Git and Python on the host's `PATH`, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. Set `PIP_INDEX_URL` to use a trusted mirror. The installer ignores user pip configuration and does not modify system Python.
+If setup fails, check the Python runtime, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. The installer ignores user pip configuration and does not modify system Python.
 
 **Reporting a problem?** Include your OS, DSH and plugin versions and the step that failed. Crop screenshots to the plugin and redact usernames, file paths, model accounts and document names. Do not share credentials, sign-in links, raw logs or private PDFs.
 
-## Usage and data (Linux stable)
+## Usage and data
 
 - Drag in PDFs up to 100 MB each, select files from your library, or import a direct HTTPS PDF link. Link imports contact the specified server from the client without credentials or redirects.
 - Choose a model, page ranges (e.g. `1-3,5`) and outputs. Jobs run sequentially. Advanced options control concurrency and request rate within a job. Interrupted jobs are never billed again automatically; retry them manually.
-- Browse, upload and export without starting Python. The worker stops after 15 idle minutes by default. Keep DSH open while jobs run. The native panel uses pipes and a private Unix socket at `~/.cache/pdf2zh-dsh/chat.sock`, not a TCP listener. The optional legacy WebUI listens on `127.0.0.1:7860`.
-- `~/.local/share/dsh-pdf2zh/` contains `library.db`, original PDFs, thumbnails, translations and `engine-<version>-<revision>/.venv/`. The engine and pip also maintain their own caches. Exports go to the `PDFMathTranslate` folder under Downloads and do not overwrite existing files. Deleting a library entry does not remove exported copies.
+- Browse, upload and export without starting Python. The worker stops after 15 idle minutes by default. Keep DSH open while jobs run. The native panel does not listen on TCP. On Linux it uses a private Unix socket at `~/.cache/pdf2zh-dsh/chat.sock`. Windows uses a session-authenticated local named pipe; launch translation or the legacy WebUI from the panel, not a standalone CLI. The optional legacy WebUI listens on `127.0.0.1:7860`.
+- The data directory (`%LOCALAPPDATA%\dsh-pdf2zh` on Windows, `~/.local/share/dsh-pdf2zh/` on Linux) contains `library.db`, original PDFs, thumbnails, translations and `engine-<version>-<revision>/.venv/`. The engine and pip also maintain their own caches. Exports default to `Downloads/PDFMathTranslate`. Deleting a library entry does not remove exported copies.
+- **Service settings → Translation and glossary export folder → Choose folder** changes future translated PDF and glossary exports only. The choice survives restarts. Restore the default at any time. The host needs a native directory picker (Zenity or KDialog on Linux). Matching files, including numbered copies, are reused when their contents match. Different contents are saved separately without overwriting.
 - Existing directory links at `integrations/dsh` inside an adapted PDFMathTranslate-next checkout keep using that checkout's `.venv`. Import old WebUI files there before switching to the release. Do not enable two instances for the same user.
 
 ## Development

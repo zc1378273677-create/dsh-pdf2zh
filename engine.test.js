@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { Engine } from './engine.js'
+import { Engine, interpreterCandidates } from './engine.js'
+import { executable, windows } from './runtime.js'
 import { Library } from './library.js'
 import { Studio } from './studio.js'
 
@@ -28,8 +29,8 @@ async function fixture(t) {
 
 test('only an existing patched source checkout may supply the parent venv', async t => {
   const { dir, engine, call } = await fixture(t)
-  await mkdir(join(dir, '.venv/bin'), { recursive: true })
-  await writeFile(join(dir, '.venv/bin/python'), '')
+  await mkdir(dirname(executable(dir, 'python')), { recursive: true })
+  await writeFile(executable(dir, 'python'), '')
   const source = () => new Engine(join(dir, 'data'), join(dir, 'integrations/dsh'))
   assert.equal(source().installed, false)
   await mkdir(join(dir, 'pdf2zh_next/translator/translator_impl'), { recursive: true })
@@ -47,22 +48,27 @@ test('only an existing patched source checkout may supply the parent venv', asyn
   assert.equal(engine.pending, undefined)
 })
 
-test('setup requires an explicit request, retries safely and ignores client paths', async t => {
+test('setup requires an explicit request, retries safely and ignores client paths', { skip: windows }, async t => {
   const { dir, engine, call, stub } = await fixture(t)
   await call('install')
   await engine.pending
   assert.equal(engine.status.error, 'python')
+  await stub('python3.12', 'echo bundle\nexit 1')
+  await call('install')
+  await engine.pending
+  assert.equal(engine.status.error, 'bundle')
   await stub('python3.12', 'exit 78')
   await stub('python3.11', `
     /bin/mkdir -p "$3/.venv/bin"
     echo packages
+    echo '{"phase":"download","name":"pdf2zh_next","done":120,"total":400}'
     echo 'private diagnostics'
     : > "$3/.venv/bin/python"
     : > "$3/.venv/bin/pdf2zh_next"
     exit 1`)
   await call('install', { root: dir, python: '/ignored' })
   await engine.pending
-  assert.deepEqual(engine.status, { ready: false, stage: null, error: 'packages' })
+  assert.deepEqual(engine.status, { ready: false, stage: null, error: 'packages', indexes: engine.indexes })
   await stub('python3.11', `
     [ "$1" = '-I' ] && [ -f "$2" ] || exit 1
     echo verify
@@ -80,15 +86,126 @@ test('setup requires an explicit request, retries safely and ignores client path
   assert.equal(result.status, 'stopped')
 })
 
-test('setup keeps the library responsive and can be cancelled without starting a worker', async t => {
+test('setup keeps the library responsive and can be cancelled without starting a worker', { skip: windows }, async t => {
   const { call, engine, stub } = await fixture(t)
-  await stub('python3.12', 'echo packages\nexec /bin/sleep 30')
-  await call('install')
-  for (let i = 0; i < 100 && engine.stage !== 'packages'; i++) await wait(10)
+  await stub('python3.12', `
+    [ "$PIP_INDEX_URL" = 'https://mirrors.aliyun.com/pypi/simple/' ] || exit 1
+    echo packages
+    echo '{"phase":"install","done":7,"total":12}'
+    exec /bin/sleep 30`)
+  const previous = process.env.PIP_INDEX_URL
+  await call('install', { index: 'aliyun' })
+  for (let i = 0; i < 100 && !engine.progress; i++) await wait(10)
+  assert.equal(process.env.PIP_INDEX_URL, previous)
   const status = await call('status')
   assert.equal(status.engine.stage, 'packages')
+  assert.equal(status.engine.index, 'aliyun')
+  assert.deepEqual(status.engine.progress, { phase: 'install', done: 7, total: 12 })
   assert.deepEqual(status.docs, [])
   await call('cancelInstall')
-  assert.deepEqual(engine.status, { ready: false, stage: null, error: null })
+  assert.deepEqual(engine.status, { ready: false, stage: null, error: null, indexes: engine.indexes })
   assert.equal(engine.child, null)
+})
+
+test('only a complete, marked venv counts as installed on this host', async t => {
+  const { engine } = await fixture(t)
+  await mkdir(dirname(executable(engine.root, 'python')), { recursive: true })
+  await writeFile(executable(engine.root, 'python'), '')
+  await writeFile(executable(engine.root, 'pdf2zh_next'), '')
+  assert(!engine.installed)
+  await writeFile(join(engine.root, '.ready'), '')
+  assert(engine.installed)
+})
+
+test('a previous compatible Linux environment is reused only on Linux', async t => {
+  const { dir, engine } = await fixture(t)
+  const pin = JSON.parse(await readFile(new URL('./engine/upstream.json', import.meta.url)))
+  const data = join(dir, 'data')
+  const prior = join(data, `engine-${pin.version}-${pin.compatibleLinuxRevision ?? 0}`)
+  await mkdir(join(prior, '.venv/bin'), { recursive: true })
+  for (const file of ['.venv/bin/python', '.venv/bin/pdf2zh_next', '.ready']) await writeFile(join(prior, file), '')
+  assert.equal(new Engine(data).root, !windows && pin.compatibleLinuxRevision ? prior : engine.root)
+})
+
+test('package index selection preserves private host defaults and rejects arbitrary URLs', async t => {
+  const { engine, call } = await fixture(t)
+  const previous = process.env.PIP_INDEX_URL
+  t.after(() => {
+    if (previous === undefined) delete process.env.PIP_INDEX_URL
+    else process.env.PIP_INDEX_URL = previous
+  })
+  delete process.env.PIP_INDEX_URL
+  assert.deepEqual(engine.status.indexes, ['auto', 'pypi', 'huawei', 'tuna', 'ustc', 'aliyun'])
+  process.env.PIP_INDEX_URL = 'https://secret@example.invalid/simple/'
+  assert.deepEqual(engine.status.indexes, ['default', 'auto', 'pypi', 'huawei', 'tuna', 'ustc', 'aliyun'])
+  assert.doesNotMatch(JSON.stringify(engine.status), /secret/)
+  for (const index of ['https://example.invalid/', '__proto__', ['aliyun'], null]) {
+    await assert.rejects(call('install', { index }), /invalid/)
+  }
+  assert.equal(engine.pending, undefined)
+})
+
+test('polls with an unchanged library revision get only sanitized progress for the current step', async t => {
+  const { engine, call } = await fixture(t)
+  const { revision } = await call('status')
+  const emit = data => engine.onInstallerLine(JSON.stringify(data))
+  const bytes = { phase: 'download', name: 'pymupdf', done: 256, total: 0 }
+  emit(bytes)
+  assert(!engine.status.progress)
+  engine.onInstallerLine('packages')
+  emit({ ...bytes, url: 'https://secret@example.invalid' })
+  engine.onInstallerLine('{invalid json')
+  for (const invalid of [{ name: '/private' }, { phase: 'other' }, { done: -1 }, { total: 128 }, { done: '12' }]) {
+    emit({ ...bytes, ...invalid })
+  }
+  assert.deepEqual((await call('status', { revision })).engine.progress, bytes)
+  for (const event of [{ phase: 'cached', name: 'Pillow' }, { phase: 'resolve', name: 'pydantic_core', count: 6 },
+    { phase: 'install', done: 0, total: 129 }]) {
+    emit(event)
+    assert.deepEqual(engine.status.progress, event)
+  }
+  engine.onInstallerLine('verify')
+  emit(bytes)
+  assert(!engine.status.progress)
+})
+
+test('Windows discovers the DSH runtime before py.exe without a registry entry', async t => {
+  const { dir } = await fixture(t)
+  const env = { DSH_HOME: join(dir, '中文 user') }
+  const exe = join(env.DSH_HOME, 'dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe')
+  assert.deepEqual(interpreterCandidates(true, env)[0], ['py.exe', '-3.12'])
+  await mkdir(dirname(exe), { recursive: true })
+  await writeFile(exe, '')
+  assert.deepEqual(interpreterCandidates(true, env)[0], [exe])
+  assert.deepEqual(interpreterCandidates(false, env)[0], ['python3.12'])
+})
+
+test('skip broken Python, preserve useful errors and never retry after a mirror failure', { skip: windows }, async t => {
+  const { engine, call, stub } = await fixture(t)
+  await stub('python3.12', 'echo venv\necho error:pythonSsl\nexit 79')
+  await call('install')
+  await engine.pending
+  assert.equal(engine.status.error, 'pythonSsl')
+  await stub('python3.11', `
+    [ "$PIP_INDEX_URL" = 'https://pypi.tuna.tsinghua.edu.cn/simple/' ] || exit 1
+    echo packages
+    echo error:forbidden
+    echo error:private-diagnostics
+    exit 1`)
+  await stub('python3.10', 'echo verify\nexit 1')
+  await call('install', { index: 'tuna' })
+  await engine.pending
+  assert.equal(engine.status.error, 'forbidden')
+})
+
+test('automatic setup accepts only a known mirror during the probe', async t => {
+  const { engine } = await fixture(t)
+  engine.index = 'auto'
+  engine.onInstallerLine('probe')
+  engine.onInstallerLine('index:https://example.invalid/')
+  assert.equal(engine.status.index, 'auto')
+  engine.onInstallerLine('index:huawei')
+  engine.onInstallerLine('packages')
+  engine.onInstallerLine('index:ustc')
+  assert.equal(engine.status.index, 'huawei')
 })

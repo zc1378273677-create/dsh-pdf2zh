@@ -206,11 +206,17 @@ function apply(ctx) {
     scan: t('检测到扫描件，请在高级设置开启扫描件兼容', 'Try scan compatibility in advanced settings.'),
     translation: t('翻译未完成，请检查文档和模型后重试', 'Check the document and model, then retry.'),
     startup: t('启动失败，请检查 Python 环境、网络与模型资源', 'Check Python, network and model assets.'),
+    startupImport: t('引擎模块加载失败，请检查 Python 及其依赖。', 'Engine imports failed. Check Python and its dependencies.'),
+    startupAssets: t('字体或版面模型初始化失败，请检查网络和资源缓存。', 'Font or layout model initialization failed. Check connectivity and cached assets.'),
+    startupCache: t('启动时无法访问缓存或数据库，请检查当前用户的写入权限。', 'Cannot access the cache or database. Check write permissions.'),
+    startupNetwork: t('引擎启动时网络连接失败或超时，请检查网络后重试。', 'Connection failed or timed out during startup. Check the network and retry.'),
     worker: t('翻译进程意外退出，请检查可用内存后重试', 'Worker exited. Check available memory.'),
     missingDoc: t('未找到文档或对应文件', 'File or version not found.'),
     port: t('7860 端口已被其他服务占用', 'Port 7860 is already in use.'),
     warming: t('旧版服务正在准备资源，请稍后重试', 'Legacy service is warming up.'),
     permissions: t('请检查本地文库或下载目录的权限', 'Check library and Downloads permissions.'),
+    picker: t('无法打开文件夹选择器。请使用本机 DSH，Linux 需安装 Zenity 或 KDialog 后重启 DSH。', 'No native folder picker. Use local DSH. On Linux, install Zenity or KDialog and restart DSH.'),
+    exportDir: t('导出目录不可用。请在「服务设置」中选择文库外可写的本机文件夹，或恢复默认。', 'Export folder unavailable. In Service settings, choose a writable local folder outside the library or restore the default.'),
     operation: t('操作未完成，请检查文件和可用空间', 'Operation failed. Check files and available storage.'),
   })
   const problem = code => errors()[code] || errors().operation
@@ -231,6 +237,19 @@ function apply(ctx) {
   }
   function EngineSetup({ state: s }) {
     const { engine } = s
+    if (engine?.ready && s.status === 'starting' && s.assets) {
+      const { kind, source, done, total, received, size: length } = s.assets
+      const label = { fonts: t('字体', 'fonts'), cmap: t('字符映射', 'CMaps'), models: t('版面模型', 'layout model') }[kind]
+      const host = { modelscope: 'ModelScope', 'hf-mirror': 'HF Mirror', github: 'GitHub', huggingface: 'Hugging Face' }[source]
+      const title = kind === 'verify' ? t('正在验证资源…', 'Verifying assets…')
+        : host ? t(`正在下载${label} · ${host}`, `Downloading ${label} · ${host}`) : t('正在检测资源下载源…', 'Checking asset mirrors…')
+      const bytes = received ? ` · ${size(received)}${length ? ` / ${size(length)}` : ''}` : ''
+      return <div className="pz-msg pz-row pz-engine"><div className="pz-grow" role="status">
+        <strong>{title}</strong>
+        <progress aria-label={title} value={done + (length ? received / length : 0)} max={total}/>
+        <small>{t(`已完成 ${done} / ${total} 个资源`, `Assets ready: ${done} / ${total}`)}{bytes}</small>
+      </div></div>
+    }
     const refresh = () => { store.sync(); store.loadModels() }
     if (!engine || engine.ready) {
       const checking = engine === undefined
@@ -246,33 +265,107 @@ function apply(ctx) {
       </div>
     }
     const { stage, error } = engine
+    const indexes = {
+      default: t('宿主默认', 'Host default'), auto: t('自动选择', 'Automatic'), pypi: t('PyPI 官方', 'PyPI'),
+      huawei: t('华为云', 'Huawei Cloud'), tuna: t('清华大学', 'Tsinghua (TUNA)'),
+      ustc: t('中国科大', 'USTC'), aliyun: t('阿里云', 'Aliyun'),
+    }
+    const index = engine.indexes?.includes(s.installIndex) ? s.installIndex : engine.indexes?.[0]
+    const { phase, name, done, total, count } = (stage === 'packages' && engine.progress) || {}
+    const percent = total ? Math.floor(100 * done / total) : undefined
     const steps = {
       python: t('正在查找 Python…', 'Looking for Python…'),
       directory: t('正在准备安装目录…', 'Preparing the installation directory…'),
-      git: t('正在检查 Git…', 'Checking Git…'),
+      bundle: t('正在校验内置引擎包…', 'Checking the bundled engine…'),
       venv: t('正在创建独立 Python 环境…', 'Creating a private Python environment…'),
-      packages: t('正在下载并安装 PDFMathTranslate 和依赖…', 'Downloading and installing PDFMathTranslate and dependencies…'),
-      patch: t('正在应用 DSH 补丁…', 'Applying the DSH adapter…'),
+      probe: t('正在检测依赖下载源…', 'Checking package mirrors…'),
+      packages: t('正在准备 PDFMathTranslate 和依赖…', 'Preparing PDFMathTranslate and dependencies…'),
+      resolve: t('正在解析依赖', 'Resolving dependencies'),
+      download: t('正在下载', 'Downloading'),
+      cached: t('正在读取缓存', 'Using cached package'),
+      install: t('正在安装 PDFMathTranslate 和依赖', 'Installing PDFMathTranslate and dependencies'),
       verify: t('正在验证翻译引擎…', 'Verifying the engine…'),
     }
+    const title = steps[phase] || steps[stage]
+    let detail
+    if (stage === 'probe') detail = t('正在检查可用版本和下载速度，最多约 6 秒。', 'Checking package availability and download speed for up to 6 seconds.')
+    if (phase === 'resolve') detail = t(`已识别 ${count} 个包`, `Packages found: ${count}`)
+    if (phase === 'download' && done !== undefined) {
+      detail = total ? t(`当前文件：${size(done)} / ${size(total)}`, `Current file: ${size(done)} / ${size(total)}`)
+        : t(`当前文件已下载 ${size(done)}`, `Current file: ${size(done)} downloaded`)
+    }
+    if (phase === 'install' && total) detail = t(`已安装 ${done} / ${total} 个包`, `Packages installed: ${done} / ${total}`)
+    if (stage === 'packages' && phase !== 'install' && indexes[engine.index]) {
+      const source = indexes[engine.index]
+      detail = detail ? `${detail} · ${source}` : t(`下载源：${source} · 请保持 DSH 运行`, `Package index: ${source} · Keep DSH running`)
+    }
+    detail ??= t('请保持 DSH 运行，期间仍可使用文库。', 'Keep DSH running. You can still use the library.')
     const failures = {
       python: t('未找到兼容的 Python，请安装 Python 3.10–3.13 并重启 DSH。', 'Install Python 3.10–3.13 and restart DSH.'),
       directory: t('请检查安装目录权限，并确保没有其他安装正在运行。', 'Check directory permissions and make sure no other install is running.'),
-      git: t('未找到 Git，请安装 Git 并重启 DSH。', 'Install Git and restart DSH.'),
-      venv: t('无法创建环境，请检查 Python 的 venv、ensurepip 和可用空间。', 'Check Python venv, ensurepip and free space.'),
-      packages: t('请检查 PyPI 连接和可用空间；若缺少预编译包，请改用 Python 3.12。', 'Check PyPI access and free space. Try Python 3.12 if wheels are unavailable.'),
-      patch: t('DSH 补丁应用失败，请检查 Git 和插件版本。', 'Could not apply the adapter. Check Git and the plugin version.'),
+      bundle: t('内置引擎包缺失或损坏，请从发布页重新安装插件。切换下载源无法修复此问题。', 'The bundled engine is missing or damaged. Reinstall the plugin from Releases. Changing the package index will not fix this.'),
+      venv: t('无法创建独立环境。请检查磁盘空间，或修复 Python 的 venv 和 ensurepip（含 pip 安装包）。', 'Check free space or repair Python’s venv and ensurepip, including its bundled pip wheel.'),
+      pythonSsl: t('Python 无法加载 SSL，请修复 Python 或安装完整的 Python 3.12。', 'Python cannot load SSL. Repair Python or install a complete Python 3.12.'),
+      pythonSqlite: t('Python 缺少可用的 SQLite，请修复 Python 或安装完整的 Python 3.12。', 'Python cannot load SQLite. Repair Python or install Python 3.12.'),
+      timeout: t('下载超时，请切换下载源后重试。', 'Download timed out. Try a different package index.'),
+      forbidden: t('下载源拒绝访问（HTTP 403），请切换下载源。', 'Access denied (HTTP 403). Choose another package index.'),
+      certificate: t('下载源证书验证失败，请检查系统时间、代理和受信任的证书。', 'Certificate verification failed. Check the clock, proxy and trusted certificates.'),
+      network: t('无法连接下载源，请检查网络或切换下载源。', 'Cannot reach the package index. Check the network or change index.'),
+      wheel: t('找不到匹配的预编译包，请切换下载源或使用 Python 3.12。', 'No matching wheel. Try another index or Python 3.12.'),
+      disk: t('磁盘空间不足，请清理空间后重试。', 'Not enough disk space. Free some space and retry.'),
+      permissions: t('无法写入安装目录或缓存，请检查文件夹权限。', 'Cannot write to the installation directory or cache. Check permissions.'),
+      packages: t('请检查网络和磁盘空间，或切换下载源后重试。若缺少预编译包，请改用 Python 3.12。', 'Check your connection and free space, or try another package index. Use Python 3.12 if wheels are unavailable.'),
       verify: t('引擎验证失败，请检查 Python 依赖后重试。', 'Engine verification failed. Check Python dependencies and retry.'),
     }
     return <div className="pz-msg pz-row pz-wrap pz-engine">
       <div className="pz-grow" role="status">
-        <strong>{steps[stage] || (error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating'))}</strong>
-        {stage ? <small>{t('可能需要几分钟。请保持 DSH 运行，期间仍可使用文库。', 'This may take a few minutes. Keep DSH running. You can still use the library.')}</small>
-          : <small>{t('需要 Python 3.10–3.13（含 venv）和 Git。将从 PyPI 下载依赖，安装到独立环境，不修改系统 Python。', 'Requires Python 3.10–3.13 with venv and Git. Downloads dependencies from PyPI into a private environment without changing system Python.')}</small>}
+        {stage ? <>
+          <div className="pz-row"><strong>{title}{name && ` · ${name}`}</strong>
+            {percent !== undefined && <b>{percent}%</b>}
+          </div>
+          <progress aria-label={name ? `${title} · ${name}` : title} aria-valuetext={detail} max={total || undefined} value={total ? done : undefined}/>
+          <small>{detail}</small>
+        </> : <>
+          <strong>{error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating')}</strong>
+          <small>{t('已内置引擎包，无需 Git。需要 Python 3.10–3.13，Windows 优先使用 DSH 自带的 Python。自动选择会在安装前检测下载源。', 'Engine bundled. No Git required. Requires Python 3.10–3.13. Windows checks DSH’s Python first. Automatic tests package mirrors before downloading dependencies.')}</small>
+        </>}
         {error && <small className="pz-warn">{failures[error] || problem('operation')}</small>}
       </div>
       {stage ? <Button onClick={()=>perform(()=>run('cancelInstall'))}>{t('取消安装','Cancel install')}</Button>
-        : <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install'))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>}
+        : <div className="pz-inline pz-wrap">
+          {index && <label className="pz-inline">{t('下载源', 'Package index')}
+            <select value={index} onChange={e => set({ installIndex: e.target.value })}>
+              {engine.indexes.map(key => <option key={key} value={key}>{indexes[key]}</option>)}
+            </select>
+          </label>}
+          <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install', { index }))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>
+        </div>}
+    </div>
+  }
+  function ExportDirectory() {
+    const [folder, update] = useState()
+    const [busy, working] = useState(false)
+    useEffect(() => {
+      let mounted = true
+      store.call('exportDirectory').then(value => { if (mounted) update(value) }, () => { if (mounted) update(null) })
+      return () => { mounted = false }
+    }, [])
+    const change = mode => perform(async () => {
+      working(true)
+      try {
+        const next = await store.call('exportDirectory', { mode })
+        if (!next) return
+        update(next)
+        notify(next.custom ? t('已更新导出目录', 'Export folder updated') : t('已恢复默认导出目录', 'Default export folder restored'))
+      } finally { working(false) }
+    })
+    return <div className="pz-destination">
+      <strong>{t('译文和术语表导出目录', 'Translation and glossary export folder')}</strong>
+      <small className="pz-path" role="status">{folder?.path || (folder === null ? t('请完全退出并重启 DSH 后重试。', 'Quit and restart DSH, then try again.') : t('正在读取…', 'Loading…'))}</small>
+      <div className="pz-inline pz-wrap">
+        <Button icon="folder" disabled={!folder || busy} onClick={()=>change('choose')}>{busy ? t('请选择文件夹…','Selecting…') : t('选择文件夹','Choose folder')}</Button>
+        <Button className="ghost" disabled={!folder?.custom || busy} onClick={()=>change('reset')}>{t('恢复默认','Restore default')}</Button>
+      </div>
     </div>
   }
   function Service({ state: s }) {
@@ -287,6 +380,7 @@ function apply(ctx) {
       {open && <Dialog title={t('翻译服务','Translation service')} close={() => toggle(false)}>
         <div className="pz-row"><Badge status={s.status}/><Button icon="refresh" disabled={busy || s.disconnected} onClick={() => control('restart')}>{t('重新启动','Restart')}</Button></div>
         <EngineSetup state={s}/>
+        <ExportDirectory/>
         <label className="pz-row">{t('空闲后自动停止','Stop when idle')}<select value={s.idle} onChange={e => perform(() => run('idle', { minutes: Number(e.target.value) }))}>
           {[5,15,30,60,0].map(v => <option key={v} value={v}>{v ? `${v} ${t('分钟','min')}` : t('从不','Never')}</option>)}
         </select></label>
@@ -518,8 +612,8 @@ function apply(ctx) {
     const save = () => perform(async () => {
       working(true)
       try {
-        const path = await store.call('export', { id, job, kind })
-        set({ saved:path }); notify(t('已保存到本机下载目录','Saved to Downloads'))
+        const result = await store.call('export', { id, job, kind, details: true })
+        set({ notice: null, saved: typeof result === 'string' ? { path: result } : result })
       } finally { working(false) }
     })
     return <Button icon="down" disabled={busy} onClick={save}>{outputs()[kind]}</Button>
@@ -584,14 +678,21 @@ function apply(ctx) {
           <Button icon="trash" title={t('移入回收站','Trash')} onClick={()=>editDoc('trash')}/>
         </div>
         {edit && <div className="pz-row"><input className="pz-grow" value={title} onChange={e=>rename(e.target.value)}/><Button disabled={!title.trim()} onClick={()=>editDoc('rename')}>{t('保存','Save')}</Button></div>}
-        {s.saved && <Saved path={s.saved}/>}
+        {s.saved && <Saved {...s.saved}/>}
         <h3>{t('翻译记录','Versions')} · {versions.length}</h3>
         {versions.map(job=><Task key={job.id} job={job} doc={doc} detail current={s.current}/>)}
       </>}
     </Dialog>
   }
-  function Saved({path}) {
-    return <div className="pz-msg pz-row"><span className="pz-grow pz-path" title={path}>{path}</span><Button icon="folder" onClick={()=>perform(()=>store.call('folder'))}>{t('打开目录','Open folder')}</Button><Button icon="x" className="ghost" title={t('关闭','Close')} onClick={()=>set({saved:null})}/></div>
+  function Saved({path, duplicate}) {
+    return <div className="pz-msg pz-row pz-wrap">
+      <div className="pz-grow" role="status">
+        <strong>{duplicate ? t('文件已存在，未重复下载','File already exists. No new copy saved.') : t('已导出','Exported')}</strong>
+        <small className="pz-path" title={path}>{path}</small>
+      </div>
+      <Button icon="folder" onClick={()=>perform(()=>store.call('folder'))}>{t('打开目录','Open folder')}</Button>
+      <Button icon="x" className="ghost" title={t('关闭','Close')} onClick={()=>set({saved:null})}/>
+    </div>
   }
   function Import() {
     const close = () => set({importing:false})
@@ -633,8 +734,8 @@ function apply(ctx) {
             {text}{key==='jobs' && count>0 && <span>{count}</span>}
           </button>)}
         </nav>
-        {!s.engine?.ready ? <EngineSetup state={s}/> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
-        {s.saved && !doc && <Saved path={s.saved}/>}
+        {!s.engine?.ready || (s.status === 'starting' && s.assets) ? <EngineSetup state={s}/> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
+        {s.saved && !doc && <Saved {...s.saved}/>}
         {s.tab === 'home' && <><div className="pz-columns"><FilePicker state={s}/><Settings state={s}/></div><Recent state={s}/></>}
         {s.tab === 'library' && <LibraryView state={s}/>}
         {s.tab === 'jobs' && <Tasks state={s}/>}

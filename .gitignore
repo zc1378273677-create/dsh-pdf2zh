@@ -9,3 +9,4 @@ __pycache__/
 pdf2zh_files/
 *.pdf
 dist/
+engine/bundle/

@@ -3,8 +3,11 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { defaultProvider } from './catalog.js'
 import { Engine, pluginDir } from './engine.js'
+import { executable, stopTree, windows } from './runtime.js'
 import { check, Library, rates, UserError } from './library.js'
 
+// Only interpret worker.py startup codes before the ready event.
+const startupErrors = new Map([[81, 'startupImport'], [82, 'startupAssets'], [83, 'startupCache'], [84, 'startupNetwork']])
 const languages = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'it', 'pt', 'ar']
 
 function settings(input, defaults) {
@@ -22,13 +25,14 @@ function settings(input, defaults) {
   return options
 }
 
-function startWorker({ root: project, source, installed }) {
+export function startWorker({ root: project, source, installed }, bridgeEnv, script = join(pluginDir, 'worker.py')) {
   check(installed, 'missing')
-  const python = join(project, '.venv/bin/python')
+  const python = executable(project, 'python')
   const flags = source ? ['-u'] : ['-I', '-u']
-  return spawn(python, [...flags, join(pluginDir, 'worker.py')], {
-    cwd: project, detached: true, stdio: ['pipe', 'ignore', 'ignore', 'pipe'],
-    env: { ...process.env, PYTHONUTF8: '1', PYTHONPATH: project, GRADIO_ANALYTICS_ENABLED: 'False' },
+  return spawn(python, [...flags, '-X', 'utf8', script], {
+    cwd: project, detached: !windows, windowsHide: true,
+    stdio: windows ? ['pipe', 'pipe', 'ignore'] : ['pipe', 'ignore', 'ignore', 'pipe'],
+    env: { ...process.env, ...bridgeEnv, PYTHONUTF8: '1', PYTHONPATH: project, GRADIO_ANALYTICS_ENABLED: 'False' },
   })
 }
 
@@ -41,11 +45,13 @@ export class Studio {
   current = null
   child = null
   serial = Promise.resolve()
-  constructor({ library = new Library(), models, engine = new Engine(library.root), spawnWorker = startWorker } = {}) {
+  constructor({ library = new Library(), models, directoryPicker, logger, engine = new Engine(library.root), spawnWorker = startWorker, bridgeEnv } = {}) {
     this.engine = engine
     this.library = library
     this.models = models
-    this.spawnWorker = spawnWorker
+    this.directoryPicker = directoryPicker
+    this.logger = logger
+    this.spawnWorker = engine => spawnWorker(engine, bridgeEnv)
   }
 
   idle() {
@@ -65,14 +71,16 @@ export class Studio {
     try { child = this.spawnWorker(this.engine) }
     catch (e) { this.fail(e instanceof UserError ? e.message : 'startup'); return }
     this.child = child
-    const onExit = () => {
-      if (this.child === child) this.fail(this.status === 'starting' ? 'startup' : 'worker')
+    const onExit = code => {
+      if (this.child !== child) return
+      this.fail(this.status === 'starting' ? startupErrors.get(code) || 'startup' : 'worker', code)
     }
     child.once('error', onExit)
     child.once('exit', onExit)
     child.stdin.on('error', onExit)
-    child.stdio[3].on('error', onExit)
-    const events = createInterface({ input: child.stdio[3] })
+    const channel = child.stdio[3] ?? child.stdout
+    channel.on('error', onExit)
+    const events = createInterface({ input: channel })
     events.on('line', line => {
       if (this.child !== child) return
       try { this.event(JSON.parse(line)) } catch { this.fail('worker') }
@@ -83,14 +91,15 @@ export class Studio {
     const child = this.child
     this.child = null
     this.status = 'stopped'
+    this.assets = null
     this.error = null
     this.revision++
-    // BabelDOC spawns processes. Only signal our own detached process group.
-    if (child?.pid) {
-      try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill() }
-    }
+    return stopTree(child)
   }
-  fail(reason) {
+  fail(reason, code) {
+    if (this.status === 'starting') {
+      this.logger?.warn(`PDF worker startup failed: ${reason} (exit ${Number.isInteger(code) ? code : 'unknown'})`)
+    }
     this.stop()
     this.status = 'failed'
     this.error = reason
@@ -99,7 +108,14 @@ export class Studio {
     while (this.library.next()) this.library.finish(this.library.next(), 'failed', reason)
   }
   event(data) {
-    if (data.type === 'ready') {
+    if (data.type === 'assets' && this.status === 'starting') {
+      const { kind, source, done, total, received = 0, size = 0 } = data
+      if (!['fonts', 'cmap', 'models', 'verify'].includes(kind) ||
+          (source !== undefined && !['modelscope', 'hf-mirror', 'github', 'huggingface'].includes(source)) ||
+          ![done, total, received, size].every(n => Number.isSafeInteger(n) && n >= 0) || !total || done > total || (size && received > size)) return
+      this.assets = { kind, source, done, total, received, size }
+    } else if (data.type === 'ready') {
+      this.assets = null
       this.status = 'ready'
       this.revision++
       this.pump()
@@ -134,7 +150,36 @@ export class Studio {
     const command = { source: this.library.original(doc), directory: this.library.version(doc, id), options }
     this.child.stdin.write(JSON.stringify(command) + '\n')
   }
+  async exportDirectory(mode) {
+    const lib = this.library
+    if (mode === undefined) return lib.exportSettings()
+    check(!this.picker, 'busy')
+    if (mode === 'reset') {
+      await lib.setExportDir(null)
+    } else {
+      check(mode === 'choose')
+      // Never accept a writable path via RPC. Only the host's native dialog
+      // can select one, and dismissing it does not reset an earlier choice.
+      const controller = this.picker = new AbortController()
+      try {
+        let path
+        try {
+          const picker = this.directoryPicker?.()
+          check(picker?.kind === 'native', 'picker')
+          path = await picker.pick(controller.signal)
+        } catch {
+          if (controller.signal.aborted) return null
+          throw new UserError('picker')
+        }
+        if (path === null || this.closed) return null
+        await lib.setExportDir(path)
+      } finally { this.picker = null }
+    }
+    return lib.exportSettings()
+  }
   run(request) {
+    // The OS folder dialog must not block uploads, translation or cancellation.
+    if (request?.action === 'exportDirectory') return this.handle(request)
     // Serialize edits/uploads; keep read-only polling and cover generation off this lane.
     if (['status', 'cover', 'models', 'folder'].includes(request?.action)) return this.handle(request)
     const result = this.serial.then(() => this.handle(request))
@@ -158,15 +203,16 @@ export class Studio {
     const { action, id } = request
     if (['start', 'restart', 'enqueue', 'retry'].includes(action)) check(this.engine.installed, 'missing')
     switch (action) {
-      case 'install': this.engine.install(); break
+      case 'install': this.engine.install(request.index); break
       case 'cancelInstall': await this.engine.cancel(); break
       case 'status':
-        return { status: this.status, error: this.error, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
+        return { status: this.status, error: this.error, assets: this.assets ?? null, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
           revision: this.revision, ...(request.revision === this.revision ? {} : lib.list()) }
       case 'models': return this.models()
       case 'cover': return lib.thumbnail(id)
       case 'folder': return lib.openFolder(id)
       case 'export': return lib.exportFile(request)
+      case 'exportDirectory': return this.exportDirectory(request.mode)
       case 'begin': return lib.begin(request)
       case 'append': {
         const result = await lib.append(request)
@@ -185,7 +231,7 @@ export class Studio {
       case 'start': this.start(); break
       case 'restart': case 'stop':
         check(!this.current && !lib.next(), 'busy')
-        this.stop()
+        await this.stop()
         if (action === 'restart') this.start()
         break
       case 'enqueue': {
@@ -210,7 +256,7 @@ export class Studio {
         const job = lib.job(id)
         check(['queued', 'running'].includes(job.status))
         lib.finish(id, 'cancelled')
-        if (this.current?.id === id) { this.stop(); this.current = null }
+        if (this.current?.id === id) { this.current = null; await this.stop() }
         this.revision++
         this.pump()
         break
@@ -221,7 +267,8 @@ export class Studio {
   }
   async close() {
     this.closed = true
-    this.stop()
+    this.picker?.abort()
+    await this.stop()
     await this.serial
     await this.engine.cancel()
     this.library.close()
