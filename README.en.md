@@ -4,7 +4,7 @@
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
-**Linux:** [Stable v0.4.2](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.4.2) · **Windows x64 / Linux:** [Release candidate v0.5.0-rc.5](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0-rc.5)
+**Linux:** [Stable v0.4.2](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.4.2) · **Windows x64 / Linux:** [Release candidate v0.5.0-rc.6](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0-rc.6)
 
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
@@ -21,14 +21,14 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 
 1. Identify my OS and active DSH profile (desktop or web). Ask if unsure.
    Do not downgrade or overwrite a different plugin with the same name.
-2. On Linux default to stable v0.4.2. On Windows x64 ask before using v0.5.0-rc.5.
+2. On Linux default to stable v0.4.2. On Windows x64 ask before using v0.5.0-rc.6.
 3. Verify the .tgz against SHA256SUMS from the same release, then install and enable it.
    Keep TLS verification enabled.
 4. Check Python. Only Linux stable v0.4.2 needs Git. The release candidate does not.
    On Windows try DSH's Python first. Do not edit the registry.
    Ask before installing system software or restarting DSH. Reuse a working engine or
    install it from the Translate PDF panel.
-   If the release candidate times out or gets HTTP 403, ask before trying the Tsinghua mirror.
+   Keep a configured host index, otherwise use Automatic. Ask before changing mirrors.
 5. Check the sidebar and engine status. Report what you verified and any steps I must do.
    Do not open my PDFs, call a model or print secrets. Redact names, paths and accounts.
 ```
@@ -41,11 +41,11 @@ All screenshots use sample data. Click an image to enlarge it.
 | :---: | :---: |
 | [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Queue, progress and completed jobs](screenshots/queue.png)](screenshots/tasks.png) |
 
-**Release candidate v0.5.0-rc.5** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
+**Release candidate v0.5.0-rc.6** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
 
 | Service settings · Index and export folder | Document details · Versions and glossaries |
 | :---: | :---: |
-| [![Tsinghua mirror and sample export folder](screenshots/setup-rc.png)](screenshots/setup-rc.png) | [![Two translation versions and an existing file notice](screenshots/export-rc.png)](screenshots/export-rc.png) |
+| [![Automatic mirror selection and sample export folder](screenshots/setup-rc.png)](screenshots/setup-rc.png) | [![Two translation versions and an existing file notice](screenshots/export-rc.png)](screenshots/export-rc.png) |
 
 ## Manual setup
 
@@ -57,16 +57,16 @@ In DSH Desktop, open **Plugins → Add plugin**, paste **one** URL below, then i
 https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.4.2/dsh-pdf2zh-0.4.2.tgz
 ```
 
-**Windows x64 / Linux · Release candidate v0.5.0-rc.5**
+**Windows x64 / Linux · Release candidate v0.5.0-rc.6**
 
 ```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.5/dsh-pdf2zh-0.5.0-rc.5.tgz
+https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0-rc.6/dsh-pdf2zh-0.5.0-rc.6.tgz
 ```
 
 1. **Check prerequisites.** Use a local DSH host with `node:sqlite`, panel support and a configured text model. Allow at least 3 GB of free space. The engine requires Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`.
    - **Windows:** No Git required. The installer tries DSH's Python first, without registry changes. Only install [Python 3.12 x64](https://www.python.org/downloads/windows/) if there is no working interpreter. Restart DSH after installing new software.
    - **Linux:** Only stable v0.4.2 requires Git. Some distributions require a separate `python3-venv` package.
-2. **Set up the engine.** Go to **Translate PDF → Service settings → Install engine**. Compatible engines are reused. In the release candidate, try the Tsinghua mirror if downloads stall or return HTTP 403. This only affects Python packages.
+2. **Set up the engine.** Go to **Translate PDF → Service settings → Install engine**. Compatible engines are reused. The release candidate checks download mirrors automatically. A configured host `PIP_INDEX_URL` still takes priority by default.
 3. **Try one page.** Choose a PDF you can share, the target language, a model and the first page. The first launch may download fonts and layout models. Export from Tasks or the library when the job finishes.
 
 > **Installation tips:** Use this repository's `.tgz`, not GitHub's source archive. If DSH reports a certificate error while adding the plugin, download and verify the `.tgz` in a browser, then add it by local path. Keep TLS verification enabled. A different project offers a `pdf2zh` tool under the same package name. Use separate profiles if you need both.
