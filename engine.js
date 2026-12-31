@@ -21,12 +21,8 @@ export function interpreterCandidates(win = windows, env = process.env) {
     ...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
 }
 const issues = new Set(['pythonSsl', 'pythonSqlite', 'venv', 'timeout', 'forbidden', 'certificate', 'network', 'wheel', 'disk', 'permissions'])
-const stages = new Set(['directory', 'bundle', 'venv', 'packages', 'verify'])
-const packageIndexes = new Map([
-  ['pypi', 'https://pypi.org/simple/'],
-  ['tuna', 'https://pypi.tuna.tsinghua.edu.cn/simple/'],
-  ['aliyun', 'https://mirrors.aliyun.com/pypi/simple/'],
-])
+const stages = new Set(['directory', 'bundle', 'venv', 'probe', 'packages', 'verify'])
+const packageIndexes = new Map(Object.entries(JSON.parse(readFileSync(join(pluginDir, 'engine/indexes.json'), 'utf8'))))
 
 // Treat installer stdout as a narrow protocol. Never expose arbitrary pip
 // output (or extra JSON fields containing paths or index credentials) to DSH.
@@ -79,7 +75,7 @@ export class Engine {
   // The host may already point at a private index. Expose only IDs; its URL
   // may include credentials. Do not accept arbitrary URLs from the panel.
   get indexes() {
-    const keys = [...packageIndexes.keys()]
+    const keys = ['auto', ...packageIndexes.keys()]
     if (process.env.PIP_INDEX_URL) keys.unshift('default')
     return keys
   }
@@ -96,6 +92,8 @@ export class Engine {
     if (stages.has(line)) {
       this.stage = line
       this.progress = null
+    } else if (this.stage === 'probe' && this.index === 'auto' && line.startsWith('index:') && packageIndexes.has(line.slice(6))) {
+      this.index = line.slice(6)
     } else if (line.startsWith('error:') && issues.has(line.slice(6))) {
       this.issue = line.slice(6)
     } else if (this.stage === 'packages') {
@@ -119,6 +117,7 @@ export class Engine {
   }
 
   async setup() {
+    const flags = this.index === 'auto' ? ['--auto'] : []
     const url = packageIndexes.get(this.index)
     const env = url ? { ...process.env, PIP_INDEX_URL: url } : process.env
     let rejected
@@ -126,7 +125,7 @@ export class Engine {
       this.issue = null
       this.stage = 'python'
       this.progress = null
-      const child = this.child = spawn(python, [...args, '-I', join(pluginDir, 'engine/install.py'), this.root], {
+      const child = this.child = spawn(python, [...args, '-I', join(pluginDir, 'engine/install.py'), this.root, ...flags], {
         env, detached: !windows, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
       })
       const lines = createInterface({ input: child.stdout })

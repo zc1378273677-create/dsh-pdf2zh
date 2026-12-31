@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import runpy
 import sys
 from pathlib import Path
 
@@ -140,6 +141,8 @@ def main():
             print(json.dumps(data), file=channel, flush=True)
 
         try:
+            sources = runpy.run_path(str(Path(__file__).with_name("engine") / "sources.py"))
+            sources["prepare_assets"](emit)
             warmup()
         except Exception as exc:
             sys.exit(startup_code(exc, 82))

@@ -1,6 +1,6 @@
 {
   "name": "dsh-pdf2zh",
-  "version": "0.5.0-rc.5",
+  "version": "0.5.0-rc.6",
   "description": "Local PDF translation workbench, library and task queue for DSH",
   "repository": {
     "type": "git",
@@ -24,6 +24,8 @@
     "runtime.js",
     "engine.js",
     "engine/install.py",
+    "engine/indexes.json",
+    "engine/sources.py",
     "engine/constraints.txt",
     "engine/bundle/*.whl",
     "engine/bundle/SHA256SUMS",

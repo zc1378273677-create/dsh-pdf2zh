@@ -109,7 +109,7 @@ test('an old backend without engine status offers a restart hint and a working r
 })
 
 test('the install picker shares its selection and sends only a package index ID on click', async t => {
-  const { slots, requests } = await mount(t, true, { engine: { ready: false, indexes: ['default', 'pypi', 'tuna', 'aliyun'] } })
+  const { slots, requests } = await mount(t, true, { engine: { ready: false, indexes: ['default', 'auto', 'pypi', 'huawei', 'tuna', 'ustc', 'aliyun'] } })
   const panel = slots.get('main').component
   panel()
   await setImmediate()
@@ -119,6 +119,7 @@ test('the install picker shares its selection and sends only a package index ID 
   }
   const picker = findElement(render(), 'select')
   assert.equal(picker.props.value, 'default')
+  assert.match(JSON.stringify(picker), /自动选择.*华为云.*中国科大/)
   picker.props.onChange({ target: { value: 'tuna' } })
   assert.equal(findElement(render(), 'select').props.value, 'tuna')
   assert(!requests.some(x => x.action === 'install'))
@@ -148,10 +149,22 @@ test('the setup bar distinguishes file bytes, unknown lengths, package counts an
   for (const [view, label] of [[render({ ...file, total: 0 }), /已下载 1.0 MB/],
     [render({ phase: 'cached', name: 'numpy' }), /读取缓存/],
     [render({ phase: 'resolve', count: 8, name: 'scipy' }), /已识别 8 个包/],
-    [render(file, 'verify'), /正在验证/]]) {
+    [render(file, 'probe'), /正在检测依赖下载源/], [render(file, 'verify'), /正在验证/]]) {
     assert.equal(findElement(view, 'progress').props.value, undefined)
     assert.match(JSON.stringify(view), label)
     assert.doesNotMatch(JSON.stringify(view), /%/)
   }
   assert(!findElement(render(file, null), 'progress'))
+})
+
+test('startup shows the selected resource mirror and real progress', async t => {
+  const { slots } = await mount(t, true, { engine: { ready: true }, status: 'starting',
+    assets: { kind: 'models', source: 'modelscope', done: 3, total: 4, received: 1024, size: 4096 } })
+  const panel = slots.get('main').component
+  panel()
+  await setImmediate()
+  const setup = findElement(panel(), 'EngineSetup')
+  const view = setup.type(setup.props)
+  assert.match(JSON.stringify(view), /版面模型.*ModelScope.*3 \/ 4.*1 KB \/ 4 KB/)
+  assert.equal(findElement(view, 'progress').props.value, 3.25)
 })

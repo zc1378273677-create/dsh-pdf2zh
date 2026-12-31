@@ -295,6 +295,21 @@ function apply(ctx) {
     }
     function EngineSetup({ state: s }) {
         const { engine } = s;
+        if (engine?.ready && s.status === 'starting' && s.assets) {
+            const { kind, source, done, total, received, size: length } = s.assets;
+            const label = { fonts: t('字体', 'fonts'), cmap: t('字符映射', 'CMaps'), models: t('版面模型', 'layout model') }[kind];
+            const host = { modelscope: 'ModelScope', 'hf-mirror': 'HF Mirror', github: 'GitHub', huggingface: 'Hugging Face' }[source];
+            const title = kind === 'verify' ? t('正在验证资源…', 'Verifying assets…')
+                : host ? t(`正在下载${label} · ${host}`, `Downloading ${label} · ${host}`) : t('正在检测资源下载源…', 'Checking asset mirrors…');
+            const bytes = received ? ` · ${size(received)}${length ? ` / ${size(length)}` : ''}` : '';
+            return React.createElement("div", { className: "pz-msg pz-row pz-engine" },
+                React.createElement("div", { className: "pz-grow", role: "status" },
+                    React.createElement("strong", null, title),
+                    React.createElement("progress", { "aria-label": title, value: done + (length ? received / length : 0), max: total }),
+                    React.createElement("small", null,
+                        t(`已完成 ${done} / ${total} 个资源`, `Assets ready: ${done} / ${total}`),
+                        bytes)));
+        }
         const refresh = () => { store.sync(); store.loadModels(); };
         if (!engine || engine.ready) {
             const checking = engine === undefined;
@@ -309,7 +324,11 @@ function apply(ctx) {
                 React.createElement(Button, { icon: "refresh", onClick: refresh }, s.disconnected ? t('重新连接', 'Reconnect') : t('重新检测', 'Check again')));
         }
         const { stage, error } = engine;
-        const indexes = { default: t('宿主默认', 'Host default'), pypi: t('PyPI 官方', 'PyPI'), tuna: t('清华大学', 'Tsinghua (TUNA)'), aliyun: t('阿里云', 'Aliyun') };
+        const indexes = {
+            default: t('宿主默认', 'Host default'), auto: t('自动选择', 'Automatic'), pypi: t('PyPI 官方', 'PyPI'),
+            huawei: t('华为云', 'Huawei Cloud'), tuna: t('清华大学', 'Tsinghua (TUNA)'),
+            ustc: t('中国科大', 'USTC'), aliyun: t('阿里云', 'Aliyun'),
+        };
         const index = engine.indexes?.includes(s.installIndex) ? s.installIndex : engine.indexes?.[0];
         const { phase, name, done, total, count } = (stage === 'packages' && engine.progress) || {};
         const percent = total ? Math.floor(100 * done / total) : undefined;
@@ -318,6 +337,7 @@ function apply(ctx) {
             directory: t('正在准备安装目录…', 'Preparing the installation directory…'),
             bundle: t('正在校验内置引擎包…', 'Checking the bundled engine…'),
             venv: t('正在创建独立 Python 环境…', 'Creating a private Python environment…'),
+            probe: t('正在检测依赖下载源…', 'Checking package mirrors…'),
             packages: t('正在准备 PDFMathTranslate 和依赖…', 'Preparing PDFMathTranslate and dependencies…'),
             resolve: t('正在解析依赖', 'Resolving dependencies'),
             download: t('正在下载', 'Downloading'),
@@ -327,6 +347,8 @@ function apply(ctx) {
         };
         const title = steps[phase] || steps[stage];
         let detail;
+        if (stage === 'probe')
+            detail = t('正在检查可用版本和下载速度，最多约 6 秒。', 'Checking package availability and download speed for up to 6 seconds.');
         if (phase === 'resolve')
             detail = t(`已识别 ${count} 个包`, `Packages found: ${count}`);
         if (phase === 'download' && done !== undefined) {
@@ -370,7 +392,7 @@ function apply(ctx) {
                     React.createElement("progress", { "aria-label": name ? `${title} · ${name}` : title, "aria-valuetext": detail, max: total || undefined, value: total ? done : undefined }),
                     React.createElement("small", null, detail)) : React.createElement(React.Fragment, null,
                     React.createElement("strong", null, error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating')),
-                    React.createElement("small", null, t('已内置引擎包，无需 Git。需要 Python 3.10–3.13，Windows 优先使用 DSH 自带的 Python。其余依赖将联网下载到独立环境。', 'Engine bundled. No Git required. Requires Python 3.10–3.13. Windows checks DSH’s Python first. Additional dependencies are downloaded into a private environment.'))),
+                    React.createElement("small", null, t('已内置引擎包，无需 Git。需要 Python 3.10–3.13，Windows 优先使用 DSH 自带的 Python。自动选择会在安装前检测下载源。', 'Engine bundled. No Git required. Requires Python 3.10–3.13. Windows checks DSH’s Python first. Automatic tests package mirrors before downloading dependencies.'))),
                 error && React.createElement("small", { className: "pz-warn" }, failures[error] || problem('operation'))),
             stage ? React.createElement(Button, { onClick: () => perform(() => run('cancelInstall')) }, t('取消安装', 'Cancel install'))
                 : React.createElement("div", { className: "pz-inline pz-wrap" },
@@ -884,7 +906,7 @@ function apply(ctx) {
                 React.createElement("nav", { "aria-label": label('label') }, Object.entries(tabs()).map(([key, text]) => React.createElement("button", { key: key, "aria-current": key === s.tab ? 'page' : undefined, onClick: () => set({ tab: key, picking: false }) },
                     text,
                     key === 'jobs' && count > 0 && React.createElement("span", null, count)))),
-                !s.engine?.ready ? React.createElement(EngineSetup, { state: s }) : s.error && React.createElement("div", { className: "pz-msg pz-warn" }, problem(s.error)),
+                !s.engine?.ready || (s.status === 'starting' && s.assets) ? React.createElement(EngineSetup, { state: s }) : s.error && React.createElement("div", { className: "pz-msg pz-warn" }, problem(s.error)),
                 s.saved && !doc && React.createElement(Saved, { ...s.saved }),
                 s.tab === 'home' && React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "pz-columns" },

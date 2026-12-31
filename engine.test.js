@@ -135,9 +135,9 @@ test('package index selection preserves private host defaults and rejects arbitr
     else process.env.PIP_INDEX_URL = previous
   })
   delete process.env.PIP_INDEX_URL
-  assert.deepEqual(engine.status.indexes, ['pypi', 'tuna', 'aliyun'])
+  assert.deepEqual(engine.status.indexes, ['auto', 'pypi', 'huawei', 'tuna', 'ustc', 'aliyun'])
   process.env.PIP_INDEX_URL = 'https://secret@example.invalid/simple/'
-  assert.deepEqual(engine.status.indexes, ['default', 'pypi', 'tuna', 'aliyun'])
+  assert.deepEqual(engine.status.indexes, ['default', 'auto', 'pypi', 'huawei', 'tuna', 'ustc', 'aliyun'])
   assert.doesNotMatch(JSON.stringify(engine.status), /secret/)
   for (const index of ['https://example.invalid/', '__proto__', ['aliyun'], null]) {
     await assert.rejects(call('install', { index }), /invalid/)
@@ -196,4 +196,16 @@ test('skip broken Python, preserve useful errors and never retry after a mirror 
   await call('install', { index: 'tuna' })
   await engine.pending
   assert.equal(engine.status.error, 'forbidden')
+})
+
+test('automatic setup accepts only a known mirror during the probe', async t => {
+  const { engine } = await fixture(t)
+  engine.index = 'auto'
+  engine.onInstallerLine('probe')
+  engine.onInstallerLine('index:https://example.invalid/')
+  assert.equal(engine.status.index, 'auto')
+  engine.onInstallerLine('index:huawei')
+  engine.onInstallerLine('packages')
+  engine.onInstallerLine('index:ustc')
+  assert.equal(engine.status.index, 'huawei')
 })

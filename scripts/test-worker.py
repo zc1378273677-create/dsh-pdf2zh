@@ -32,7 +32,9 @@ async def layout(settings, source):
     yield {"type": "finish", "translate_result": result}
 
 
-with patch("babeldoc.assets.assets.warmup", warmup), patch(
+with patch("babeldoc.assets.assets.generate_all_assets_file_list", return_value={}), patch(
+    "babeldoc.assets.assets.warmup", warmup
+), patch(
     "pdf2zh_next.high_level.do_translate_async_stream", layout
 ):
     runpy.run_path(os.environ["PDF2ZH_TEST_WORKER"], run_name="__main__")

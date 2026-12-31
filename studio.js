@@ -91,6 +91,7 @@ export class Studio {
     const child = this.child
     this.child = null
     this.status = 'stopped'
+    this.assets = null
     this.error = null
     this.revision++
     return stopTree(child)
@@ -107,7 +108,14 @@ export class Studio {
     while (this.library.next()) this.library.finish(this.library.next(), 'failed', reason)
   }
   event(data) {
-    if (data.type === 'ready') {
+    if (data.type === 'assets' && this.status === 'starting') {
+      const { kind, source, done, total, received = 0, size = 0 } = data
+      if (!['fonts', 'cmap', 'models', 'verify'].includes(kind) ||
+          (source !== undefined && !['modelscope', 'hf-mirror', 'github', 'huggingface'].includes(source)) ||
+          ![done, total, received, size].every(n => Number.isSafeInteger(n) && n >= 0) || !total || done > total || (size && received > size)) return
+      this.assets = { kind, source, done, total, received, size }
+    } else if (data.type === 'ready') {
+      this.assets = null
       this.status = 'ready'
       this.revision++
       this.pump()
@@ -198,7 +206,7 @@ export class Studio {
       case 'install': this.engine.install(request.index); break
       case 'cancelInstall': await this.engine.cancel(); break
       case 'status':
-        return { status: this.status, error: this.error, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
+        return { status: this.status, error: this.error, assets: this.assets ?? null, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,
           revision: this.revision, ...(request.revision === this.revision ? {} : lib.list()) }
       case 'models': return this.models()
       case 'cover': return lib.thumbnail(id)

@@ -23,6 +23,7 @@ python="$engine/.venv/$bin"
 installer_python=$(command -v "$system")
 mkdir "$work/empty-path"
 PATH="$work/empty-path" "$installer_python" -I "$plugin/engine/install.py" "$work/$engine"
+"$python" -I "$scripts/test-sources.py" "$plugin/engine/sources.py"
 git apply --include='tests/test_dsh*.py' "$plugin/engine/pdf2zh-next.patch"
 cp "$plugin/worker.py" integrations/dsh/
 "$python" -I -m pip install --disable-pip-version-check --only-binary=:all: pytest

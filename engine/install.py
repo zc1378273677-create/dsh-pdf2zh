@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -259,6 +260,11 @@ def install(root):
     )
     if help_result.returncode:
         sys.exit(79)
+    if "--auto" in sys.argv[2:]:
+        stage("probe")
+        sources = runpy.run_path(str(ENGINE / "sources.py"))
+        key, env["PIP_INDEX_URL"] = sources["choose_index"]()
+        stage("index:" + key)
     stage("packages")
     options = ["--progress-bar", progress_bar(help_result.stdout), "--only-binary=:all:"]
     with tempfile.TemporaryDirectory(dir=venv) as temp:

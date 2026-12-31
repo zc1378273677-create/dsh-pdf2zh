@@ -326,3 +326,14 @@ test('worker startup failures surface safe diagnostics and allow a retry', async
   workers.at(-1).send({ type: 'ready' })
   assert.equal((await call('status')).error, null)
 })
+
+test('asset status is scoped to startup and never forwards download URLs', async t => {
+  const { call, workers } = await fixture(t)
+  await call('start')
+  const worker = workers[0]
+  worker.send({ type: 'assets', kind: 'fonts', source: 'github', done: 1, total: 3, url: 'https://secret@host' })
+  worker.send({ type: 'assets', kind: 'fonts', source: 'https://secret@host', done: 2, total: 3 })
+  assert.deepEqual((await call('status')).assets, { kind: 'fonts', source: 'github', done: 1, total: 3, received: 0, size: 0 })
+  worker.send({ type: 'ready' })
+  assert.equal((await call('status')).assets, null)
+})
