@@ -53,6 +53,94 @@ class ProgressTests(unittest.TestCase):
                 read(self.root)
         self.assertEqual(self.output.getvalue().splitlines(), ['bundle'] * 4)
 
+    @unittest.skipUnless(sys.platform == 'linux', 'Linux interpreter links')
+    def test_only_external_base_python_link_is_resolved(self):
+        prefix = self.root / 'private'
+        real = prefix / 'bin/python3.12'
+        real.parent.mkdir(parents=True)
+        real.touch()
+        external = self.root / 'python3.12'
+        internal = prefix / 'bin/python3'
+        for link in (external, internal):
+            link.symlink_to(real)
+        select = installer['venv_executable']
+        with patch.object(sys, 'base_prefix', str(prefix)), patch.object(sys, 'prefix', str(prefix)):
+            with patch.object(sys, 'executable', str(internal)):
+                self.assertEqual(select(), str(internal))
+            with patch.object(sys, 'executable', str(external)):
+                self.assertEqual(select(), str(real.resolve()))
+                with patch.object(sys, 'prefix', str(self.root / 'venv')):
+                    self.assertEqual(select(), str(external))
+
+    @unittest.skipUnless(sys.platform == 'linux', 'Linux interpreter links')
+    def test_external_launcher_writes_real_home_to_pyvenv_cfg(self):
+        real = Path(sys.executable).resolve()
+        prefix = Path(sys.base_prefix).resolve()
+        if real.parent != prefix / 'bin' or self.root.resolve().is_relative_to(prefix):
+            self.skipTest('requires a prefix/bin Python and an external temporary directory')
+        link = self.root / real.name
+        link.symlink_to(real)
+        env = self.root / 'probe'
+        # Exercise CPython path discovery, not only our selection function.
+        subprocess.run([link, '-I', '-c',
+                        'import runpy, subprocess, sys; '
+                        'exe = runpy.run_path(sys.argv[1])["venv_executable"](); '
+                        'subprocess.run([exe, "-I", "-m", "venv", "--without-pip", sys.argv[2]], check=True)',
+                        path, env], check=True)
+        config = (env / 'pyvenv.cfg').read_text(encoding='utf-8').splitlines()
+        self.assertIn(f'home = {real.parent}', config)
+        subprocess.run([env / 'bin/python', '-I', '-c',
+                        'import ssl, sqlite3, sys; assert sys.prefix != sys.base_prefix'], check=True)
+
+    def test_ensurepip_failure_does_not_expose_subprocess_output(self):
+        install = installer['install']
+        failed = subprocess.CompletedProcess([], 1, 'Command /private/path/python -m ensurepip failed')
+        with patch.dict(install.__globals__, verified_wheel=Mock(), check_interpreter=Mock()), \
+                patch.object(subprocess, 'run', return_value=failed), \
+                redirect_stdout(self.output), self.assertRaises(SystemExit) as stopped:
+            install(self.root)
+        self.assertEqual(stopped.exception.code, 79)
+        self.assertEqual(self.output.getvalue().splitlines(), ['venv', 'error:ensurepip'])
+
+    def test_retry_only_replaces_owned_incomplete_environment(self):
+        install = installer['install']
+        env = self.root / '.venv'
+        env.mkdir()
+        partial = env / 'partial'
+        partial.touch()
+        created = subprocess.CompletedProcess([], 0, '')
+        failed = subprocess.CompletedProcess([], 1, 'private diagnostics')
+        probe = subprocess.CompletedProcess([], 0, str(env / 'lib'))
+        with patch.dict(install.__globals__, verified_wheel=Mock(), check_interpreter=Mock()), \
+                patch.object(subprocess, 'run') as run, redirect_stdout(self.output):
+            with self.assertRaisesRegex(SystemExit, 'Not a managed venv'):
+                install(self.root)
+            run.assert_not_called()
+            self.assertTrue(partial.is_file())
+            (self.root / '.dsh-pdf2zh').touch()
+            for steps, reason in [([created, failed], 'venvPython'), ([created, probe, failed], 'venvPip')]:
+                run.side_effect = steps
+                with self.assertRaises(SystemExit) as stopped:
+                    install(self.root)
+                self.assertEqual(stopped.exception.code, 79)
+                self.assertFalse(partial.exists())
+                self.assertFalse((self.root / '.ready').exists())
+                self.assertEqual(self.output.getvalue().splitlines()[-1], 'error:' + reason)
+            self.assertNotIn('private diagnostics', self.output.getvalue())
+
+    def test_ready_environment_is_not_rebuilt(self):
+        windows = installer['WINDOWS']
+        directory = self.root / '.venv' / ('Scripts' if windows else 'bin')
+        directory.mkdir(parents=True)
+        for name in ('python', 'pdf2zh_next'):
+            (directory / (name + ('.exe' if windows else ''))).touch()
+        (self.root / '.ready').touch()
+        with patch.object(subprocess, 'run') as run, redirect_stdout(self.output):
+            installer['install'](self.root)
+        run.assert_not_called()
+        self.assertEqual(self.output.getvalue(), '')
+        self.assertTrue((self.root / '.ready').is_file())
+
     def test_broken_runtime(self):
         with patch('builtins.__import__', side_effect=ImportError('DLL load failed')):
             with redirect_stdout(self.output), self.assertRaises(SystemExit) as stopped:

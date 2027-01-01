@@ -73,10 +73,24 @@ def watch_install(proc, purelib, targets):
             progress("install", done=total - len(pending), total=total)
 
 
+def venv_executable():
+    # CPython writes the launcher's directory to pyvenv.cfg as home. An
+    # external link can strand a relocated Python without its standard library.
+    if sys.platform != "linux" or sys.prefix != sys.base_prefix:
+        return sys.executable
+    entry = Path(sys.executable)
+    if entry.is_symlink():
+        prefix = Path(sys.base_prefix).resolve()
+        target = entry.resolve()
+        if not entry.parent.resolve().is_relative_to(prefix) and target.parent == prefix / "bin":
+            return str(target)
+    return sys.executable
+
+
 def check_interpreter():
     # Finding a module is not enough: Windows may be missing its backing DLL.
     for module, reason in (("ssl", "pythonSsl"), ("sqlite3", "pythonSqlite"),
-                           ("venv", "venv"), ("ensurepip", "venv")):
+                           ("venv", "venvModule"), ("ensurepip", "ensurepip")):
         try:
             __import__(module)
         except (ImportError, OSError):
@@ -237,7 +251,7 @@ def install(root):
     # A partial ensurepip installation can import but lack the bundled wheel.
     # Try another Python only for bootstrap failures, never after pip starts.
     created = subprocess.run(
-        [sys.executable, "-I", "-X", "utf8", "-m", "venv", venv], cwd=root, env=env,
+        [venv_executable(), "-I", "-X", "utf8", "-m", "venv", venv], cwd=root, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
     )
     if created.returncode:
@@ -245,11 +259,19 @@ def install(root):
         if reason in ("permissions", "disk"):
             stage("error:" + reason)
             sys.exit(1)
+        if "ensurepip" in created.stdout.lower():
+            stage("error:ensurepip")
         sys.exit(79)
-    purelib = Path(subprocess.check_output(
+    # A successful venv command does not guarantee its Python can start.
+    # Reject only this candidate before any package downloads begin.
+    probe = subprocess.run(
         [python, "-I", "-X", "utf8", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
-        env=env, encoding="utf-8",
-    ).strip())
+        cwd=root, env=env, stdout=subprocess.PIPE, encoding="utf-8",
+    )
+    if probe.returncode or not probe.stdout.strip():
+        stage("error:venvPython")
+        sys.exit(79)
+    purelib = Path(probe.stdout.strip())
     if not purelib.resolve().is_relative_to(venv.resolve()):
         sys.exit("Expected isolated site-packages")
 
@@ -259,6 +281,7 @@ def install(root):
         [*pip, "install", "--help"], cwd=root, env=env, stdout=subprocess.PIPE,
     )
     if help_result.returncode:
+        stage("error:venvPip")
         sys.exit(79)
     if "--auto" in sys.argv[2:]:
         stage("probe")
@@ -290,6 +313,7 @@ def install(root):
 
 def main():
     if not (3, 10) <= sys.version_info[:2] <= (3, 13) or (WINDOWS and sys.maxsize < 2**32):
+        stage("error:pythonVersion")
         sys.exit(78)  # Let the host try another interpreter.
     stage("directory")
     os.umask(0o077)

@@ -180,6 +180,22 @@ test('Windows discovers the DSH runtime before py.exe without a registry entry',
   assert.deepEqual(interpreterCandidates(false, env)[0], ['python3.12'])
 })
 
+test('distinguish missing Python, unsupported versions and bootstrap failures', { skip: windows }, async t => {
+  const { engine, call, stub } = await fixture(t)
+  async function expectFailure(reason) {
+    await call('install')
+    await engine.pending
+    assert.equal(engine.status.error, reason)
+  }
+  await expectFailure('python')
+  await stub('python3', 'echo error:pythonVersion\nexit 78')
+  await expectFailure('pythonVersion')
+  for (const issue of ['venvModule', 'ensurepip', 'venvPython', 'venvPip']) {
+    await stub('python3.12', `echo venv\necho error:${issue}\nexit 79`)
+    await expectFailure(issue)
+  }
+})
+
 test('skip broken Python, preserve useful errors and never retry after a mirror failure', { skip: windows }, async t => {
   const { engine, call, stub } = await fixture(t)
   await stub('python3.12', 'echo venv\necho error:pythonSsl\nexit 79')

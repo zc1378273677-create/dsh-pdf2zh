@@ -363,7 +363,12 @@ function apply(ctx) {
         }
         detail ??= t('请保持 DSH 运行，期间仍可使用文库。', 'Keep DSH running. You can still use the library.');
         const failures = {
-            python: t('未找到兼容的 Python，请安装 Python 3.10–3.13 并重启 DSH。', 'Install Python 3.10–3.13 and restart DSH.'),
+            python: t('DSH 未找到可用的 Python。请确认 DSH 的 PATH 包含 Python 3.10–3.13 的目录，然后重启 DSH。', 'No usable Python found. Add Python 3.10–3.13 to the DSH host’s PATH and restart DSH.'),
+            pythonVersion: t('检测到的 Python 版本或架构不受支持。请安装 Python 3.10–3.13（Windows 需 64 位）并重启 DSH。', 'Unsupported Python version or architecture. Install Python 3.10–3.13 (64-bit on Windows) and restart DSH.'),
+            venvModule: t('Python 无法加载 venv 模块，请安装与当前 Python 版本匹配的 venv 组件。', 'Python cannot load venv. Install the matching venv package for this Python version.'),
+            ensurepip: t('Python 无法通过 ensurepip 初始化 pip。请检查 venv 组件及自带的 pip 安装包。若使用私有 Python，请让 DSH 直接使用其 bin 目录。', 'Python could not bootstrap pip with ensurepip. Check venv and its bundled pip wheel. For a private Python, put its bin directory directly on the DSH host’s PATH.'),
+            venvPython: t('独立环境中的 Python 无法读取安装路径。请检查 Python 标准库，或改用完整的 Python 3.12。', 'The private Python could not report its installation path. Check the standard library or use a complete Python 3.12 installation.'),
+            venvPip: t('独立环境已创建，但无法运行 pip。请修复 Python 自带的 pip 或改用完整的 Python 3.12。', 'The private environment was created but pip failed to run. Repair the bundled pip or use a complete Python 3.12 installation.'),
             directory: t('请检查安装目录权限，并确保没有其他安装正在运行。', 'Check directory permissions and make sure no other install is running.'),
             bundle: t('内置引擎包缺失或损坏，请从发布页重新安装插件。切换下载源无法修复此问题。', 'The bundled engine is missing or damaged. Reinstall the plugin from Releases. Changing the package index will not fix this.'),
             venv: t('无法创建独立环境。请检查磁盘空间，或修复 Python 的 venv 和 ensurepip（含 pip 安装包）。', 'Check free space or repair Python’s venv and ensurepip, including its bundled pip wheel.'),

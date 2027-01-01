@@ -20,7 +20,8 @@ export function interpreterCandidates(win = windows, env = process.env) {
   return [...bundled.filter(path => existsSync(path)).map(path => [path]),
     ...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
 }
-const issues = new Set(['pythonSsl', 'pythonSqlite', 'venv', 'timeout', 'forbidden', 'certificate', 'network', 'wheel', 'disk', 'permissions'])
+const issues = new Set(['pythonVersion', 'pythonSsl', 'pythonSqlite', 'venvModule', 'ensurepip', 'venv',
+  'venvPython', 'venvPip', 'timeout', 'forbidden', 'certificate', 'network', 'wheel', 'disk', 'permissions'])
 const stages = new Set(['directory', 'bundle', 'venv', 'probe', 'packages', 'verify'])
 const packageIndexes = new Map(Object.entries(JSON.parse(readFileSync(join(pluginDir, 'engine/indexes.json'), 'utf8'))))
 
@@ -120,7 +121,7 @@ export class Engine {
     const flags = this.index === 'auto' ? ['--auto'] : []
     const url = packageIndexes.get(this.index)
     const env = url ? { ...process.env, PIP_INDEX_URL: url } : process.env
-    let rejected
+    let rejected, incompatible
     for (const [python, ...args] of interpreterCandidates()) {
       this.issue = null
       this.stage = 'python'
@@ -141,12 +142,13 @@ export class Engine {
         rejected ??= this.issue || 'venv'
         continue
       }
+      if (code === 78 && this.issue === 'pythonVersion') incompatible = this.issue
       if (code === 78 || this.stage === 'python') continue
       if (code === 0 && this.installed) return
       this.error = this.issue || this.stage
       return
     }
-    this.error = rejected || 'python'
+    this.error = rejected || incompatible || 'python'
   }
 
   async cancel() {

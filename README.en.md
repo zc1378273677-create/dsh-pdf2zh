@@ -4,7 +4,7 @@
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
-**Windows x64 / Linux** · [Stable v0.5.0](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.0)
+**Windows x64 / Linux** · [Stable v0.5.1](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.1)
 
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
@@ -21,7 +21,7 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 
 1. Identify my OS and active DSH profile (desktop or web). Ask if unsure.
    Do not downgrade or overwrite a different plugin with the same name.
-2. Use stable v0.5.0 on Linux or Windows x64. Stop and let me know on other platforms.
+2. Use stable v0.5.1 on Linux or Windows x64. Stop and let me know on other platforms.
 3. Verify the .tgz against SHA256SUMS from the same release, then install and enable it.
    Keep TLS verification enabled.
 4. Check Python. Git is not needed to install the engine.
@@ -41,7 +41,7 @@ All screenshots use sample data. Click an image to enlarge it.
 | :---: | :---: |
 | [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Queue, progress and completed jobs](screenshots/queue.png)](screenshots/tasks.png) |
 
-**Stable v0.5.0** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
+**Stable v0.5.1** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
 
 | Service settings · Index and export folder | Document details · Versions and glossaries |
 | :---: | :---: |
@@ -51,21 +51,21 @@ All screenshots use sample data. Click an image to enlarge it.
 
 In DSH Desktop, open **Plugins → Add plugin**, paste the URL below, then install and enable the plugin. After upgrading, quit DSH from the system tray and restart it.
 
-**Windows x64 / Linux · Stable v0.5.0**
+**Windows x64 / Linux · Stable v0.5.1**
 
 ```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0/dsh-pdf2zh-0.5.0.tgz
+https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-pdf2zh-0.5.1.tgz
 ```
 
 1. **Check prerequisites.** Use a local DSH host with `node:sqlite`, panel support and a configured text model. Allow at least 3 GB of free space. The engine requires Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`.
    - **Windows:** No Git required. The installer tries DSH's Python first, without registry changes. Only install [Python 3.12 x64](https://www.python.org/downloads/windows/) if there is no working interpreter. Restart DSH after installing new software.
-   - **Linux:** Some distributions require a separate `python3-venv` package.
+   - **Linux:** Some distributions require a separate `python3-venv` package. For a private Python, add its actual `bin` directory to the `PATH` used to launch DSH, then fully quit and restart DSH. Changing `PATH` in a terminal cannot update an already running desktop process.
 2. **Set up the engine.** Go to **Translate PDF → Service settings → Install engine**. Compatible engines are reused. The installer checks download mirrors automatically. A configured host `PIP_INDEX_URL` still takes priority by default.
 3. **Try one page.** Choose a PDF you can share, the target language, a model and the first page. The first launch may download fonts and layout models. Export from Tasks or the library when the job finishes.
 
 > **Installation tips:** Use this repository's `.tgz`, not GitHub's source archive. If DSH reports a certificate error while adding the plugin, download and verify the `.tgz` in a browser, then add it by local path. Keep TLS verification enabled. A different project offers a `pdf2zh` tool under the same package name. Use separate profiles if you need both.
 
-### Windows x64 / Linux v0.5.0 · Installation details
+### Windows x64 / Linux v0.5.1 · Installation details
 
 [Find the install button](screenshots/install.png)
 
@@ -80,10 +80,10 @@ The installer checks the bundled engine wheel’s SHA-256, downloads third-party
 For `dsh web` only, you can instead install from the command line and restart the web host. Desktop uses a separate profile.
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.0/dsh-pdf2zh-0.5.0.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-pdf2zh-0.5.1.tgz
 ```
 
-If the banner is missing after upgrading to v0.5.0, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
+If the banner is missing after upgrading to v0.5.1, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
 
 If setup fails, check the Python runtime, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. The installer ignores user pip configuration and does not modify system Python.
 
