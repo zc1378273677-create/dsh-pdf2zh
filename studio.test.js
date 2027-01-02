@@ -394,3 +394,26 @@ test('clearAttempts removes only confirmed failed/cancelled records, never files
   assert.deepEqual(await readFile(library.original(id)),bytes('history'))
   assert.equal(await call('clearAttempts',{ids,confirm:true}),0)
 })
+
+test('library versions collapse equivalent outputs but preserve variants and fall back when a newer file breaks', async t => {
+  const {library,call,upload}=await fixture(t)
+  const {id}=await upload('versions')
+  async function save(extra, outputs=['mono','dual']) {
+    const job=library.enqueue(id,{...options,mono:true,model:'example',...extra})
+    const dir=library.version(id,job)
+    await mkdir(dir,{recursive:true})
+    for (const kind of outputs) await writeFile(join(dir,kind+'.pdf'),bytes(job))
+    library.finish(job,'done',null,outputs)
+    return job
+  }
+  const old=await save({qps:1}), latest=await save({qps:8,concurrency:8},['dual','mono'])
+  const other=await save({provider:'other'}), pages=await save({pages:'1'}), alt=await save({alternating:true})
+  const versions=async()=> (await call('results',{id})).map(row=>row.id)
+  assert.deepEqual(await versions(),[alt,pages,other,latest])
+  assert.equal((await call('status')).jobs.length,5)
+  await rm(join(library.version(id,latest),'dual.pdf'))
+  assert.deepEqual(await versions(),[alt,pages,other,latest,old])
+  await rm(join(library.version(id,latest),'mono.pdf'))
+  assert.deepEqual(await versions(),[alt,pages,other,old])
+  assert.deepEqual(await readFile(join(library.version(id,old),'dual.pdf')),bytes(old))
+})

@@ -208,3 +208,6 @@
 .pz .pz-history {border-top:1px solid var(--line);padding-top:10px}
 .pz .pz-history .pz-task {border:none;border-radius:0;padding:14px 0 0;font-size:13px;gap:8px}
 .pz .pz-history .pz-task+.pz-task {margin-top:12px;border-top:1px solid var(--line)}
+.pz .pz-card[aria-pressed=true] {border-color:var(--blue);background:var(--light)}
+.pz .pz-pick-mark {display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--line);border-radius:5px;flex:none}
+.pz .pz-card[aria-pressed=true] .pz-pick-mark {color:white;background:var(--blue);border-color:var(--blue)}

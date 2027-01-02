@@ -274,3 +274,44 @@ test('task retranslation opens settings with original options without enqueueing
   assert.equal(state.options.mono,false)
   assert(!requests.some(r=>r.action==='enqueue'))
 })
+
+for (const commit of [false,true]) test(`library picker keeps selections across searches and ${commit?'adds once':'cancels safely'}`,async t=>{
+  const docs=['one','two','three','busy','trash'].map(id=>({id,name:id+'.pdf',size:10,trash:id==='trash'}))
+  const {slots,renderChild,requests}=await mount(t,true,{
+    tab:'library', picking:true, selected:['one'],docs,jobs:[{doc:'busy',status:'queued'}],
+  })
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const child=findElement(panel(),'LibraryView')
+  const first=renderChild(child,true)
+  const cards=tree=>{const c=findElement(tree,'Cards');return elements(c.type(c.props),'button')}
+  const initial=cards(first)
+  assert.equal(initial.length,4)
+  assert(initial[0].props.disabled && initial[0].props['aria-pressed'])
+  assert(initial[3].props.disabled)
+  initial[1].props.onClick()
+  elements(first,'input')[0].props.onChange({target:{value:'three'}})
+  const filtered=renderChild(child)
+  assert.equal(cards(filtered).length,1)
+  elements(filtered,'Button')[0].props.onClick()
+  const confirm=renderChild(child)
+  assert(cards(confirm)[0].props['aria-pressed'])
+  elements(confirm,'Button')[commit?2:1].props.onClick()
+  const state=findElement(panel(),'Settings').props.state
+  assert.deepEqual(Array.from(state.selected),commit?['one','two','three']:['one'])
+  assert(!requests.some(r=>r.action==='enqueue'))
+})
+
+test('library picker caps select-all at 100 and allows deselection at the limit',async t=>{
+  const docs=Array.from({length:101},(_,i)=>({id:String(i),name:`${i}.pdf`,size:10}))
+  const {slots,renderChild}=await mount(t,true,{tab:'library', picking:true,docs})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const child=findElement(panel(),'LibraryView')
+  elements(renderChild(child,true),'Button')[0].props.onClick()
+  const picker=findElement(renderChild(child),'Cards').props.picker
+  assert(picker.full)
+  assert.equal(picker.selected.size,100)
+  picker.toggle('1')
+  assert.equal(findElement(renderChild(child),'Cards').props.picker.selected.size,99)
+})

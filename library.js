@@ -29,11 +29,10 @@ async function available(path, kind) {
   } catch { return false }
 }
 
-function sameTranslation(saved, requested) {
-  return (saved.provider ?? 'openai-codex') === requested.provider && saved.model === requested.model &&
-    saved.from === requested.from && saved.to === requested.to && (saved.pages ?? '') === requested.pages &&
-    Boolean(saved.tables) === requested.tables && Boolean(saved.ocr) === requested.ocr &&
-    (!requested.dual || Boolean(saved.alternating) === requested.alternating)
+// Parallelism, rate limits and cache policy do not change the requested files.
+function translationKey(o, dual) {
+  return JSON.stringify([o.provider ?? 'openai-codex', o.model, o.from, o.to, o.pages ?? '',
+    !!o.tables, !!o.ocr, !!dual && !!o.alternating])
 }
 
 export class UserError extends Error {}
@@ -263,16 +262,26 @@ export class Library {
     this.doc(doc)
     const rows = this.db.prepare(`SELECT id, options, outputs, legacy FROM jobs
       WHERE doc=? AND status='done' ORDER BY finished DESC, rowid DESC`).all(doc)
-    const results = []
+    const results = [], seen = new Set()
+    const target = requested && translationKey(requested, requested.dual)
     for (const row of rows) {
-      if (requested && (row.legacy || !sameTranslation(JSON.parse(row.options), requested))) continue
+      const options = JSON.parse(row.options)
+      if (requested && (row.legacy || translationKey(options, requested.dual) !== target)) continue
       const outputs = []
       for (const kind of JSON.parse(row.outputs)) {
         if (Object.hasOwn(types, kind) && await available(join(this.version(doc, row.id), types[kind]), kind)) outputs.push(kind)
       }
       if (requested && Object.keys(types).some(k => requested[k] && !outputs.includes(k))) continue
-      if (outputs.length) results.push({ id: row.id, outputs })
-      if (requested && results.length) break
+      if (!outputs.length) continue
+      // Collapse only identical usable sets. Keep imports and older, more complete
+      // versions; no database rows or files are removed by this projection.
+      if (!requested && !row.legacy && options.model) {
+        const key = translationKey(options, outputs.includes('dual')) + ':' + [...outputs].sort().join(',')
+        if (seen.has(key)) continue
+        seen.add(key)
+      }
+      results.push({ id: row.id, outputs })
+      if (requested) break
     }
     return results
   }
