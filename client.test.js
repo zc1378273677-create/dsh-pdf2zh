@@ -229,3 +229,48 @@ test('library detail lists files without rendering tasks or retranslation', asyn
   assert.equal(elements(tree,'Task').length,0)
   assert(!elements(tree,'Button').some(x=>x.props.icon==='plus'))
 })
+
+test('task groups prefer live then successful jobs; filters and cleanup respect search', async t => {
+  const job = (id,doc,status) => ({id,doc,status,created:100,options:{model:'demo'},outputs:status==='done'?['dual']:[]})
+  const jobs = [job('bad','a','failed'),job('live','b','running'),job('good','a','done'),job('old','b','cancelled')]
+  const {slots,renderChild,requests} = await mount(t,true,{
+    tab:'jobs', docs:[{id:'a',name:'alpha.pdf'},{id:'b',name:'beta.pdf'}], jobs, status:'running',
+  },{clearAttempts:1})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const child=findElement(panel(),'Tasks')
+  const tree=renderChild(child,true)
+  const cards=elements(tree,'Task')
+  assert.deepEqual(cards.map(c=>c.props.job.id),['live','good'])
+  assert.equal(cards[1].props.history[0].id,'bad')
+  const card=cards[1].type(cards[1].props)
+  assert.equal(elements(card,'details').length,1)
+  assert.equal(elements(card,'Export')[0].props.job,'good')
+  elements(tree,'button').at(-1).props.onClick()
+  assert.deepEqual(elements(renderChild(child),'Task').map(c=>c.props.job.id),['bad','old'])
+  elements(tree,'input')[0].props.onChange({target:{value:'ALPHA'}})
+  const filtered=renderChild(child)
+  assert.equal(elements(filtered,'Task').length,1)
+  elements(filtered,'Button')[0].props.onClick()
+  assert(!requests.some(r=>r.action==='clearAttempts'))
+  const dialog=findElement(renderChild(child),'Dialog')
+  await elements(dialog,'Button').at(-1).props.onClick()
+  assert.deepEqual(requests.find(r=>r.action==='clearAttempts'),{ids:['bad'],confirm:true,action:'clearAttempts'})
+})
+
+test('task retranslation opens settings with original options without enqueueing', async t => {
+  const options={provider:'sample',model:'test',pages:'3-5',from:'en',to:'zh-CN',dual:true,mono:false}
+  const {slots,renderChild,requests}=await mount(t,true,{
+    tab:'jobs',docs:[{id:'a',name:'alpha.pdf'}],jobs:[{id:'good',doc:'a',status:'done',options,outputs:['dual']}],
+  })
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const [card]=elements(renderChild(findElement(panel(),'Tasks'),true),'Task')
+  elements(card.type(card.props),'Button').find(b=>b.props.icon==='refresh').props.onClick()
+  const {state}=findElement(panel(),'Settings').props
+  assert.deepEqual(Array.from(state.selected),['a'])
+  assert.equal(state.range,'custom')
+  assert.equal(state.options.model,'test')
+  assert.equal(state.options.mono,false)
+  assert(!requests.some(r=>r.action==='enqueue'))
+})

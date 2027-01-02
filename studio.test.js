@@ -369,3 +369,28 @@ test('reuse matching output subsets without a worker; confirm only the matching 
   const jobs = (await call('status')).jobs.filter(j=>['queued','running'].includes(j.status))
   assert.deepEqual(jobs.map(j=>j.doc),[other.id])
 })
+
+test('clearAttempts removes only confirmed failed/cancelled records, never files or active jobs', async t => {
+  const {call,library,upload} = await fixture(t)
+  const {id} = await upload('history')
+  const finish = (status, outputs=[]) => {
+    const job = library.enqueue(id,options)
+    library.finish(job,status,null,outputs)
+    return job
+  }
+  const done = finish('done',['dual']), failed = finish('failed'), cancelled = finish('cancelled')
+  const protectedJob = finish('failed',['dual'])
+  const queued = library.enqueue(id,options)
+  const path = library.version(id,done)
+  await mkdir(path,{recursive:true})
+  await writeFile(join(path,'dual.pdf'),bytes('saved'))
+  const ids = [done,failed,cancelled,protectedJob,queued]
+  const {revision} = await call('status')
+  await assert.rejects(call('clearAttempts',{ids}),/invalid/)
+  assert.equal(await call('clearAttempts',{ids,confirm:true}),2)
+  const state = await call('status',{revision})
+  assert.deepEqual(state.jobs.map(j=>j.id),[queued,protectedJob,done])
+  assert.deepEqual(await readFile(join(path,'dual.pdf')),bytes('saved'))
+  assert.deepEqual(await readFile(library.original(id)),bytes('history'))
+  assert.equal(await call('clearAttempts',{ids,confirm:true}),0)
+})

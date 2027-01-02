@@ -180,6 +180,13 @@ export class Library {
     const jobs = this.db.prepare('SELECT * FROM jobs ORDER BY created DESC, rowid DESC').all()
     return { docs, jobs: jobs.map(row => ({ ...row, options: JSON.parse(row.options), outputs: JSON.parse(row.outputs) })) }
   }
+  clearAttempts(ids) {
+    check(Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string' && idPattern.test(id)))
+    // Never delete a successful version, even if a stale client includes it.
+    return this.db.prepare(`DELETE FROM jobs WHERE id IN (SELECT value FROM json_each(?))
+      AND status IN ('failed','cancelled') AND legacy IS NULL AND outputs='[]'
+      AND doc IN (SELECT id FROM docs WHERE trash=0)`).run(JSON.stringify(ids)).changes
+  }
   active(id) {
     return this.db.prepare("SELECT id FROM jobs WHERE doc=? AND status IN ('running','queued')").get(id)
   }

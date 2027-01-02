@@ -204,3 +204,7 @@
 .pz .pz-files strong {width:100%;font-size:13px;color:var(--muted)}
 .pz .pz-files .pz-btn {flex:1;height:46px;justify-content:space-between;flex-direction:row-reverse}
 .pz .pz-file-actions {border-top:1px solid var(--line);padding-top:16px}
+.pz .pz-tasks .pz-segments {width:auto;min-width:260px}
+.pz .pz-history {border-top:1px solid var(--line);padding-top:10px}
+.pz .pz-history .pz-task {border:none;border-radius:0;padding:14px 0 0;font-size:13px;gap:8px}
+.pz .pz-history .pz-task+.pz-task {margin-top:12px;border-top:1px solid var(--line)}

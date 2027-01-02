@@ -19,6 +19,8 @@ const contribution = {
 }
 const defaults = { from: 'en', to: 'zh-CN', provider: 'openai-codex', model: 'auto', pages: '', mono: true, dual: true, glossary: true, tables: true, alternating: false, ocr: false, ignoreCache: false }
 const languages = { en: 'English', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', ja: '日本語', ko: '한국어', fr: 'Français', de: 'Deutsch', es: 'Español', ru: 'Русский', it: 'Italiano', pt: 'Português', ar: 'العربية' }
+const unsuccessful = j => j.status === 'failed' || j.status === 'cancelled'
+const removable = j => unsuccessful(j) && !j.legacy && !j.outputs.length
 const active = j => j.status === 'running' || j.status === 'queued'
 const size = bytes => bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`
 const date = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -697,35 +699,79 @@ function apply(ctx) {
     }
     return t(names[stage] || stage, stage==='prepare'?'Preparing':stage)
   }
-  function Task({ job, doc, detail=false, current }) {
+  function Task({ job, doc, detail=false, current, history=[], clear, busy }) {
     const p = current?.id === job.id ? current : null
     const o = job.options
     const seconds = ((job.finished-job.started)/1000).toFixed(1)
     const act = action => perform(()=>run(action,{id:job.id}))
+    const configure = () => set({tab:'home', picking:false, selected:[doc.id],
+      options:{...defaults, ...o}, range:o.pages ? (o.pages==='1' ? 'first' : 'custom') : 'all'})
     return <article className="pz-task">
       <div className="pz-row"><div className="pz-grow">
-        {detail ? <strong>{date(job.created)}</strong> : <button className="pz-elide pz-title-link" title={doc.name} onClick={() => set({detail:doc.id})}>{doc.name}</button>}
+        {detail ? <strong>{date(job.created)}</strong> : <button className="pz-elide pz-title-link" title={doc.name} onClick={() => set({detail:doc.id, resultId:job.status==='done' ? job.id : null})}>{doc.name}</button>}
         <small>{!detail && date(job.created)+' · '}{job.legacy ? `${t('历史导入','Imported')} · ${o.to}`:`${o.from} → ${o.to} · ${o.provider || 'openai-codex'} / ${o.modelName || o.model} · ${t('并发','Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1} · ${o.pages ? t(`第 ${o.pages} 页`,`p. ${o.pages}`) : t('全文','All')}`}
           {job.started && job.finished ? ` · ${seconds}s`:''}{job.tokens != null ? ` · ${job.tokens.toLocaleString()} tokens`:''}</small>
       </div><Badge status={job.status}/>
         {active(job) && <Button onClick={()=>act('cancel')}>{t('取消','Cancel')}</Button>}
-        {['failed','cancelled'].includes(job.status) && <Button icon="refresh" onClick={()=>act('retry')}>{t('重试','Retry')}</Button>}
+        {unsuccessful(job) && <Button disabled={busy} icon="refresh" onClick={()=>act('retry')}>{t('重试','Retry')}</Button>}
+        {removable(job) && <Button className="ghost" icon="trash" title={t('删除本条记录','Remove record')} onClick={()=>clear([job.id])}/>}
       </div>
       {p && <><progress max="100" value={p.progress}/><small>{stageLabel(p.stage)} · {p.progress}%</small></>}
       {job.error && <small className="pz-warn">{problem(job.error)}</small>}
-      {job.outputs.length>0 && <div className="pz-inline pz-wrap">{job.outputs.map(kind=><Export key={kind} id={job.doc} job={job.id} kind={kind}/>)}</div>}
+      {job.status==='done' && <div className="pz-inline pz-wrap">
+        {job.outputs.map(kind=><Export key={kind} id={job.doc} job={job.id} kind={kind}/>)}
+        <Button className="ghost" disabled={busy} icon="refresh" onClick={configure}>{t('重新翻译','Translate again')}</Button>
+      </div>}
+      {job.status==='done' && history[0]?.status==='failed' && history[0].created>=job.created &&
+        <small className="pz-warn">{t('最近一次翻译失败，原译文已保留。','The latest translation failed. Earlier files are still available.')}</small>}
+      {history.length>0 && <details className="pz-history"><summary>{t('历史记录','History')} · {history.length}</summary>
+        {history.map(item=><Task key={item.id} job={item} doc={doc} detail clear={clear} busy={busy}/>)}
+      </details>}
     </article>
   }
   function Tasks({ state:s }) {
+    const [filter, choose] = useState('all')
+    const [query, search] = useState('')
+    const [pending, clear] = useState(null)
     const docs = new Map(s.docs.filter(d=>!d.trash).map(d=>[d.id,d]))
     const jobs = s.jobs.filter(j=>docs.has(j.doc) && !j.legacy)
-    const live = jobs.filter(active).reverse()
+    const busy = new Set(jobs.filter(active).map(j=>j.doc))
+    const filters = {all:t('全部','All'), live:t('进行中','Active'), done:t('已完成','Completed'), issues:t('异常','Issues')}
+    const term = query.trim().toLowerCase()
+    const groups = new Map(), cleanable = []
+    for (const job of jobs) {
+      if (filter==='live' && !active(job) || filter==='done' && job.status!=='done' || filter==='issues' && !unsuccessful(job)) continue
+      const {model,modelName,provider} = job.options
+      if (term && ![docs.get(job.doc).name,model,modelName,provider].some(v=>v?.toLowerCase().includes(term))) continue
+      if (!groups.has(job.doc)) groups.set(job.doc,[])
+      groups.get(job.doc).push(job)
+      if (removable(job)) cleanable.push(job.id)
+    }
+    // Status returns newest first; a later failed attempt must not hide a successful version.
+    const cards = [...groups.values()].map(items=>{
+      const job = items.find(active) || items.find(j=>j.status==='done') || items[0]
+      return {job,history:items.filter(j=>j!==job)}
+    })
+    const live = cards.filter(c=>active(c.job)).reverse()
+    const rest = cards.filter(c=>!active(c.job))
+    const remove = () => perform(async()=>{
+      const ids = pending
+      clear(null)
+      const count = await run('clearAttempts',{ids,confirm:true})
+      notify(t(`已清理 ${count} 条记录`, `Removed ${count} records`))
+    })
     return <section className="pz-tasks">
-      {live.length>0 && <h3>{t('运行队列','Queue')} · {live.length}</h3>}
-      {live.map(j => <Task key={j.id} doc={docs.get(j.doc)} job={j} current={s.current}/>)}
-      {jobs.length > live.length && <h3>{t('任务记录','History')}</h3>}
-      {jobs.filter(j=>!active(j)).map(j => <Task key={j.id} doc={docs.get(j.doc)} job={j}/>)}
-      {!jobs.length && <div className="pz-empty">{t('还没有翻译任务','No translation tasks yet')}<Button onClick={()=>set({tab:'home'})}>{t('新建翻译','New translation')}</Button></div>}
+      <div className="pz-row pz-wrap">
+        <div className="pz-segments">{Object.entries(filters).map(([key,label])=><button key={key} aria-pressed={key===filter} onClick={()=>choose(key)}>{label}</button>)}</div>
+        <label className="pz-search"><Icon icon="search"/><input type="search" placeholder={t('搜索文件名或模型','Search file or model')} value={query} onChange={e=>search(e.target.value)}/></label>
+        <Button disabled={!cleanable.length} onClick={()=>clear(cleanable)}>{t('清理异常记录','Clear issues')}</Button>
+      </div>
+      {[...live,...rest].map(({job,history})=><Task key={job.doc} doc={docs.get(job.doc)} job={job} history={history} clear={clear} busy={busy.has(job.doc)||!!s.uploading} current={s.current}/>)}
+      {!cards.length && <div className="pz-empty">{jobs.length?t('没有匹配的任务','No matching tasks'):t('还没有翻译任务','No translation tasks yet')}<Button onClick={()=>set({tab:'home'})}>{t('新建翻译','New translation')}</Button></div>}
+      {pending && <Dialog title={t('清理任务记录','Remove task records')} close={()=>clear(null)}>
+        <p>{t(`删除选中的 ${pending.length} 条失败或取消记录？不会删除原文、译文或术语表。`, `Remove ${pending.length} failed or cancelled records? Original files, translations and glossaries are kept.`)}</p>
+        <div className="pz-inline"><Button onClick={()=>clear(null)}>{t('取消','Cancel')}</Button><Button className="danger" onClick={remove}>{t('确认清理','Remove')}</Button></div>
+      </Dialog>}
     </section>
   }
   function Detail({doc,state:s}) {

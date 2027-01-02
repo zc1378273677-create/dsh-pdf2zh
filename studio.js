@@ -246,6 +246,12 @@ export class Studio {
         await this.stop()
         if (action === 'restart') this.start()
         break
+      case 'clearAttempts': {
+        check(request.confirm === true)
+        const count = lib.clearAttempts(request.ids)
+        if (count) this.revision++
+        return count
+      }
       case 'results': return lib.results(id)
       case 'plan': case 'enqueue': {
         // Preview uses the catalog ID already resolved by the panel, never starts a worker.
