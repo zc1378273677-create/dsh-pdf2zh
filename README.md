@@ -1,6 +1,6 @@
 # dsh-pdf2zh · PDF 翻译
 
-简体中文 · [English](README.en.md) · [本次更新](#v060-更新内容) · [交给 Agent 安装](#把这段话复制给你的-agent) · [手动安装](#手动安装) · [更多截图](#界面预览) · [发布记录](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
+简体中文 · [English](README.en.md) · [本次更新](#v060-更新内容) · [交给 Agent 安装](#把这段话复制给你的-agent) · [手动安装](#手动安装) · [界面预览](#界面预览) · [发布记录](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
 
 把 PDF 拖进 DeepSeek Harness（DSH）侧栏，选择模型和页码，即可导出**双语对照 PDF、单语 PDF 和 CSV 术语表**。原文和历次译文保存在本机文库。排版与翻译由 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) 提供。
 
@@ -8,7 +8,15 @@
 
 > **隐私与费用**：无需另填 API Key，插件不会读取或复制 OAuth 凭证。翻译时，DSH 会把文档片段发给所选模型的提供商，可能消耗账号额度。请先确认文档可以外发。
 
-![开始翻译：拖入 PDF，选择语言、模型、页码和输出格式（演示数据）](screenshots/translate.png)
+## 界面预览
+
+以下为演示数据，点击图片查看大图。另见[服务设置：下载源与导出目录](screenshots/setup-rc.png)。
+
+| 开始翻译 · 识别已有译文 | 我的文库 · 批量选择 |
+| :---: | :---: |
+| [![开始翻译 · 识别已有译文](screenshots/translate.png)](screenshots/translate.png) | [![我的文库 · 批量选择](screenshots/library.png)](screenshots/library.png) |
+| **翻译任务 · 查看历史记录** | **文档详情 · 导出译文和术语表** |
+| [![翻译任务 · 查看历史记录](screenshots/tasks.png)](screenshots/tasks.png) | [![文档详情 · 导出译文和术语表](screenshots/export-rc.png)](screenshots/export-rc.png) |
 
 ## v0.6.0 更新内容
 
@@ -42,20 +50,6 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 5. 检查侧栏入口和引擎状态，告诉我哪些已验证、哪些还需要我点击。
    不要打开我的 PDF、调用模型或输出密钥。报错时隐藏用户名、路径和账号信息。
 ```
-
-## 界面预览
-
-以下均为演示数据。点击图片查看大图。
-
-| 我的文库 · 查找原文和译文 | 翻译任务 · 查看进度和结果 |
-| :---: | :---: |
-| [![文库中的示例文档、页数和翻译状态](screenshots/library.png)](screenshots/library.png) | [![按文档聚合任务并折叠历史记录](screenshots/tasks.png)](screenshots/tasks.png) |
-
-**v0.6.0 正式版**已内置适配好的引擎主包，无需 Git。可自动检测下载源、自定义导出目录。重复导出同一份译文时，直接显示已有文件的位置。
-
-| 服务设置 · 下载源和导出目录 | 文档详情 · 原文、译文和术语表 |
-| :---: | :---: |
-| [![服务设置中的自动选源和示例导出目录](screenshots/setup-rc.png)](screenshots/setup-rc.png) | [![独立导出原文、译文与术语表](screenshots/export-rc.png)](screenshots/export-rc.png) |
 
 ## 手动安装
 

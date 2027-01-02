@@ -8,7 +8,15 @@ Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page rang
 
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
-![Translate PDF: import files and select languages, model, pages and outputs (sample data)](screenshots/translate.png)
+## Screenshots
+
+Sample data. Click any image to enlarge it. See also [Service settings: download sources and export folder](screenshots/setup-rc.png).
+
+| Translate · Find existing translations | Library · Select multiple documents |
+| :---: | :---: |
+| [![Translate · Find existing translations](screenshots/translate.png)](screenshots/translate.png) | [![Library · Select multiple documents](screenshots/library.png)](screenshots/library.png) |
+| **Tasks · Review job history** | **Document details · Export files** |
+| [![Tasks · Review job history](screenshots/tasks.png)](screenshots/tasks.png) | [![Document details · Export files](screenshots/export-rc.png)](screenshots/export-rc.png) |
 
 ## v0.6.0 highlights
 
@@ -45,20 +53,6 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 5. Check the sidebar and engine status. Report what you verified and any steps I must do.
    Do not open my PDFs, call a model or print secrets. Redact names, paths and accounts.
 ```
-
-## Screenshots
-
-All screenshots use sample data. Click an image to enlarge it.
-
-| Library · Search and filter | Tasks · Track progress and export |
-| :---: | :---: |
-| [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Grouped tasks with collapsed history](screenshots/tasks.png)](screenshots/tasks.png) |
-
-**Stable v0.6.0** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
-
-| Service settings · Index and export folder | Document details · Versions and glossaries |
-| :---: | :---: |
-| [![Automatic mirror selection and sample export folder](screenshots/setup-rc.png)](screenshots/setup-rc.png) | [![Original, translations and glossary exports](screenshots/export-rc.png)](screenshots/export-rc.png) |
 
 ## Manual setup
 
