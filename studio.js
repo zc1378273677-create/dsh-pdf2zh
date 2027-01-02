@@ -181,7 +181,7 @@ export class Studio {
     // The OS folder dialog must not block uploads, translation or cancellation.
     if (request?.action === 'exportDirectory') return this.handle(request)
     // Serialize edits/uploads; keep read-only polling and cover generation off this lane.
-    if (['status', 'cover', 'models', 'folder'].includes(request?.action)) return this.handle(request)
+    if (['status', 'cover', 'models', 'folder', 'missingPdfs'].includes(request?.action)) return this.handle(request)
     const result = this.serial.then(() => this.handle(request))
     this.serial = result.catch(() => {})
     return result
@@ -252,6 +252,7 @@ export class Studio {
         if (count) this.revision++
         return count
       }
+      case 'missingPdfs': return lib.missingPdfs(request.ids)
       case 'results': return lib.results(id)
       case 'plan': case 'enqueue': {
         // Preview uses the catalog ID already resolved by the panel, never starts a worker.

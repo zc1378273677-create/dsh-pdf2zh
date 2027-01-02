@@ -52,10 +52,10 @@
 .pz header small {letter-spacing:.25px}
 .pz .pz-badge {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}
 .pz .pz-badge i {width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.68}
-.pz .pz-badge:is(.ready,.done) {color:color-mix(in srgb,#1cad79 80%,var(--ink))}
+.pz .pz-badge:is(.ready,.done,.translated) {color:color-mix(in srgb,#1cad79 80%,var(--ink))}
 .pz .pz-badge:is(.ready,.done,.running) i {opacity:1}
 .pz .pz-badge.running {color:var(--accent)}
-.pz .pz-badge:is(.starting,.queued) {color:color-mix(in srgb,#e09727 83%,var(--ink))}
+.pz .pz-badge:is(.starting,.queued,.unavailable) {color:color-mix(in srgb,#e09727 83%,var(--ink))}
 .pz .pz-badge.failed, .pz .pz-warn, .pz .danger {color:var(--red)}
 .pz nav {display:flex;align-items:center;gap:30px;margin:26px 0;border-bottom:1px solid var(--line)}
 .pz nav button {display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;color:var(--muted);height:44px;border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -131,10 +131,10 @@
 .pz .pz-library>.pz-row {margin-bottom:18px}
 .pz .pz-search {display:flex;align-items:center;gap:8px;padding-left:12px;flex:1;min-width:172px;height:36px;border:1px solid var(--line);border-radius:9px;color:var(--muted)}
 .pz .pz-search input[type=search] {border:0;width:100%;padding-left:0;color:var(--ink);background:transparent}
-.pz .pz-tasks {display:flex;flex-direction:column;gap:14px}
+.pz .pz-tasks {display:flex;flex-direction:column;gap:10px}
 .pz .pz-tasks .pz-task+h3 {margin-top:12px}
-.pz .pz-task {display:flex;flex-direction:column;gap:13px;font-size:14px}
-.pz .pz-task small {overflow-wrap:anywhere;margin-top:4px}
+.pz .pz-task {display:flex;flex-direction:column;padding:14px 18px;gap:9px;font-size:14px}
+.pz .pz-task small {overflow-wrap:anywhere;margin-top:2px}
 .pz .pz-task .pz-inline {gap:8px}
 .pz .pz-title-link {text-align:left;font-weight:600}
 .pz .pz-title-link:hover {color:var(--accent)}
@@ -199,10 +199,16 @@
   .pz .pz-settings .pz-inline {gap:9px}
   .pz .pz-btn {padding:0 7px}
 }
-.pz .pz-matches {max-height:150px;overflow:auto}
+.pz .pz-match {display:flex;gap:5px;flex-wrap:wrap;align-items:center;color:color-mix(in srgb,#199a71 80%,var(--ink));font-size:12px;margin-top:3px}
+.pz .pz-match button {color:var(--accent);margin-left:5px;font-weight:600}
+.pz .pz-match button:hover {text-decoration:underline}
 .pz .pz-files {display:flex;flex-wrap:wrap;gap:9px}
 .pz .pz-files strong {width:100%;font-size:13px;color:var(--muted)}
-.pz .pz-files .pz-btn {flex:1;height:46px;justify-content:space-between;flex-direction:row-reverse}
+.pz .pz-files .pz-file {flex:1 1 160px;height:46px;justify-content:flex-start;gap:10px}
+.pz .pz-file svg:first-child {color:var(--accent)}
+.pz .pz-file.original svg:first-child {color:var(--red)}
+.pz .pz-file.glossary svg:first-child {color:color-mix(in srgb,#249975 85%,var(--ink))}
+.pz .pz-file svg:last-child {margin-left:auto;color:var(--muted)}
 .pz .pz-file-actions {border-top:1px solid var(--line);padding-top:16px}
 .pz .pz-tasks .pz-segments {width:auto;min-width:260px}
 .pz .pz-history {border-top:1px solid var(--line);padding-top:10px}

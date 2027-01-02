@@ -1,6 +1,6 @@
 // Generated from panel.jsx and panel.css with npm run build.
 window.__ModuleLoader__.load({ id: 'dsh-pdf2zh', factory(require) {
-const css = ".pz {\n  --bg:var(--dsw-alias-bg-base,#fff);\n  --card:var(--dsw-alias-bg-layer-1,#fff);\n  --ink:var(--dsw-alias-label-primary,#22242b);\n  --muted:var(--dsw-alias-label-secondary,#626772);\n  --line:var(--dsw-alias-border-l2,#e3e5ea);\n  --hover:var(--dsw-alias-interactive-bg-hover,#f4f5f8);\n  --blue:#4366d8;\n  --accent:color-mix(in srgb,var(--blue) 78%,var(--ink));\n  --soft:color-mix(in srgb,var(--blue) 9%,var(--bg));\n  --light:color-mix(in srgb,var(--ink) 3.5%,var(--bg));\n  --red:color-mix(in srgb,#ec5555 77%,var(--ink));\n  display:block;flex:1 1 auto;height:100%;min-height:0;width:100%;min-width:0;\n  overflow:auto;overscroll-behavior:contain;container:pz / inline-size;\n  background:var(--bg);color:var(--ink);font:inherit;font-size:14px;line-height:1.55;\n  -webkit-user-select:text;user-select:text;cursor:auto;\n}\n@media (prefers-color-scheme:dark) {\n  .pz {--bg:var(--dsw-alias-bg-base,#1c1d20);--card:var(--dsw-alias-bg-layer-1,#232428);\n    --ink:var(--dsw-alias-label-primary,#f1f2f5);--muted:var(--dsw-alias-label-secondary,#a6aab3);\n    --line:var(--dsw-alias-border-l2,#36373c);--hover:var(--dsw-alias-interactive-bg-hover,#33353b)}\n}\n.pz *, .pz *::before, .pz *::after {box-sizing:border-box}\n.pz svg {flex:none;display:inline-block;vertical-align:middle}\n.pz :is(h2,h3,p) {margin:0;color:inherit}\n.pz h2 {font-size:23px;line-height:1.35;font-weight:650;letter-spacing:-.5px}\n.pz h3 {display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}\n.pz strong, .pz b {font-weight:600}\n.pz small {display:block;font-size:12px;color:var(--muted);line-height:1.6}\n.pz :is(button,select,input) {font:inherit;color:inherit;line-height:1.4;margin:0;min-width:0}\n.pz button {border:0;background:none;cursor:pointer;padding:0;transition:background .16s,border-color .16s,color .16s;user-select:none}\n.pz button:disabled {cursor:not-allowed;opacity:.48}\n.pz :is(button,summary,select,input):focus-visible {outline:2px solid var(--blue);outline-offset:2px}\n.pz :is(select,input:not([type=checkbox])) {background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px;height:36px;font-size:13px;max-width:100%}\n.pz input[hidden] {display:none}\n.pz select {cursor:pointer;appearance:auto}\n.pz .pz-path {overflow-wrap:anywhere;user-select:all}\n.pz input[type=checkbox] {appearance:auto;width:15px;height:15px;accent-color:var(--blue);cursor:pointer}\n.pz .pz-row, .pz .pz-inline {display:flex;align-items:center;gap:10px}\n.pz .pz-row {justify-content:space-between;min-width:0}\n.pz .pz-wrap {flex-wrap:wrap}\n.pz .pz-grow {min-width:0;flex:1}\n.pz .pz-elide, .pz .pz-card strong {display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%}\n.pz .pz-btn, .pz .pz-cta {display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;white-space:nowrap;font-size:13px;font-weight:500;background:var(--card);border:1px solid var(--line);border-radius:9px;flex:none}\n.pz .pz-btn.ghost {border-color:transparent;background:none;color:var(--muted);padding:0 6px}\n.pz .pz-btn:has(>svg:only-child)[aria-label] {padding:0;width:34px}\n.pz .pz-btn:not(:disabled):hover {background:var(--hover);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 12%,var(--line))}\n.pz .pz-btn.ghost:hover {border-color:transparent}\n.pz .pz-content {width:100%;max-width:1160px;margin:auto;padding:clamp(22px,4cqw,50px) clamp(20px,5cqw,60px) 60px}\n.pz header .pz-inline:first-child {gap:14px}\n.pz .pz-logo {display:grid;place-items:center;width:48px;height:48px;border-radius:14px;color:var(--accent);background:var(--soft)}\n.pz header small {letter-spacing:.25px}\n.pz .pz-badge {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}\n.pz .pz-badge i {width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.68}\n.pz .pz-badge:is(.ready,.done) {color:color-mix(in srgb,#1cad79 80%,var(--ink))}\n.pz .pz-badge:is(.ready,.done,.running) i {opacity:1}\n.pz .pz-badge.running {color:var(--accent)}\n.pz .pz-badge:is(.starting,.queued) {color:color-mix(in srgb,#e09727 83%,var(--ink))}\n.pz .pz-badge.failed, .pz .pz-warn, .pz .danger {color:var(--red)}\n.pz nav {display:flex;align-items:center;gap:30px;margin:26px 0;border-bottom:1px solid var(--line)}\n.pz nav button {display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;color:var(--muted);height:44px;border-bottom:2px solid transparent;margin-bottom:-1px}\n.pz nav button:hover {color:var(--ink)}\n.pz nav button[aria-current] {color:var(--accent);border-color:var(--accent);font-weight:600}\n.pz nav span {font-size:12px;border-radius:7px;padding:0 6px;color:var(--accent);background:var(--soft)}\n.pz .pz-columns {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(354px,1fr);gap:20px}\n.pz :is(.pz-source,.pz-settings,.pz-task,.pz-empty,.pz-card) {border:1px solid var(--line);border-radius:16px;background:var(--card);padding:20px 22px}\n.pz .pz-source, .pz .pz-settings {display:flex;flex-direction:column;gap:16px;min-width:0}\n.pz .pz-source {gap:14px}\n.pz .pz-source>small {text-align:center}\n.pz .pz-drop {border:1.5px dashed color-mix(in srgb,var(--blue) 33%,var(--line));border-radius:13px;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:265px;background:color-mix(in srgb,var(--blue) 3%,var(--card));color:var(--muted);font-size:13px;padding:18px}\n.pz .pz-drop.over {border-color:var(--blue);background:var(--soft)}\n.pz .pz-drop.over>* {pointer-events:none}\n.pz .pz-drop.compact {flex:none;min-height:82px}\n.pz .pz-drop strong {font-size:17px;color:var(--ink)}\n.pz .pz-drop .pz-inline {justify-content:center;flex-wrap:wrap;margin-top:14px}\n.pz .pz-drop.compact .pz-inline {margin-top:0}\n.pz .pz-drop .pz-btn {background:var(--card);height:36px;color:var(--ink);padding:0 15px}\n.pz .pz-drop .pz-btn:first-child {color:var(--accent);border-color:color-mix(in srgb,var(--blue) 25%,var(--line))}\n.pz .pz-art {color:var(--accent);margin-bottom:3px}\n.pz .pz-selected {display:flex;flex-direction:column;gap:4px;flex:1;overflow:auto;max-height:270px}\n.pz .pz-selected .pz-row {padding:9px 4px}\n.pz .pz-selected .pz-row+.pz-row {border-top:1px solid var(--line)}\n.pz .pz-pdf {color:#dc5c50;background:color-mix(in srgb,#de5246 10%,var(--card));font-size:11px;font-weight:700;padding:10px 6px;border-radius:7px}\n.pz .pz-langs {display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);align-items:center;gap:8px}\n.pz .pz-langs select {height:40px;font-size:14px;font-weight:500}\n.pz .pz-settings>.pz-row {font-size:13px}\n.pz .pz-settings>.pz-row>span {color:var(--muted);flex:none}\n.pz .pz-model, .pz .pz-segments {width:72%;max-width:275px}\n.pz .pz-model {position:relative;min-width:0}\n.pz .pz-model-trigger {display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:9px;width:100%;height:36px;padding:0 10px;text-align:left}\n.pz .pz-model-trigger:hover, .pz .pz-model-trigger[aria-expanded=true] {border-color:var(--accent)}\n.pz .pz-model-trigger .pz-elide span {color:var(--muted);font-size:12px}\n.pz .pz-model-pop {position:absolute;z-index:10;right:0;top:calc(100% + 5px);width:max(100%,min(310px,81cqw));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 5px 26px #0002}\n.pz .pz-model-search {display:flex;align-items:center;gap:8px;padding:2px 9px 5px;color:var(--muted);border-bottom:1px solid var(--line)}\n.pz .pz-model-search input[type=text] {padding:0;flex:1;outline:0;border:none;background:transparent;color:var(--ink)}\n.pz .pz-model-list {max-height:min(330px,42vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}\n.pz .pz-model-list .pz-group {padding:9px 9px 3px;color:var(--muted);overflow-wrap:anywhere;text-align:left}\n.pz .pz-model-list button {padding:9px;display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:8px;border-radius:8px}\n.pz .pz-model-list button[aria-selected=true] {color:var(--accent)}\n.pz .pz-model-list button:hover, .pz .pz-model-list:not(:hover) .pz-cursor {background:var(--hover)}\n.pz .pz-rates {display:grid;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}\n.pz .pz-rate-fields {display:grid;grid-template-columns:2fr 3fr;gap:14px}\n.pz .pz-rate-fields label {min-width:0;font-size:13px}\n.pz .pz-rate-fields select {display:block;width:100%;margin-top:6px}\n.pz .pz-rates .pz-btn {font-size:12px;height:30px;padding:0 10px}\n.pz .pz-segments {display:flex;background:var(--light);border-radius:9px;padding:3px;gap:2px}\n.pz .pz-segments button {border:1px solid transparent;flex:1;color:var(--muted);height:29px;border-radius:7px;white-space:nowrap}\n.pz .pz-segments button:hover {color:var(--ink)}\n.pz .pz-segments button[aria-pressed=true] {border-color:var(--line);background:var(--card);box-shadow:0 1px 3px #00000009;color:var(--ink);font-weight:500}\n.pz .pz-check {display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px}\n.pz .pz-settings .pz-inline {gap:14px}\n.pz .pz-options {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0 0}\n.pz details {border-top:1px solid var(--line);padding-top:13px}\n.pz summary {cursor:pointer;color:var(--muted);font-size:13px}\n.pz summary::marker {font-size:11px}\n.pz .pz-cta {margin-top:auto;width:100%;background:var(--blue);border:0;color:white;font-size:14px;letter-spacing:.3px;height:42px;border-radius:10px;font-weight:600}\n.pz .pz-cta:not(:disabled):hover {background:#3555bc}\n.pz .pz-cta:disabled {background:color-mix(in srgb,var(--blue) 58%,var(--card));opacity:1}\n.pz .pz-recent {margin-top:28px}\n.pz .pz-recent>.pz-row {margin-bottom:12px}\n.pz .pz-empty {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--muted);font-size:13px;gap:16px;min-height:112px;background:transparent}\n.pz .pz-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}\n.pz .pz-cards.list {grid-template-columns:minmax(0,1fr);gap:8px}\n.pz .pz-card {display:flex;align-items:center;gap:14px;text-align:left;padding:14px;font-size:14px;border-radius:13px}\n.pz .pz-card:hover {background:var(--hover);border-color:color-mix(in srgb,var(--blue) 35%,var(--line))}\n.pz .pz-cover {display:grid;place-items:center;width:60px;height:82px;flex:none;overflow:hidden;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--light)}\n.pz .pz-cover img {object-fit:contain;width:100%;height:100%}\n.pz .pz-card small {margin:4px 0}\n.pz .list .pz-cover {height:54px;width:40px}\n.pz .list .pz-card .pz-grow {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 130px 90px;gap:12px}\n.pz .pz-library>.pz-row {margin-bottom:18px}\n.pz .pz-search {display:flex;align-items:center;gap:8px;padding-left:12px;flex:1;min-width:172px;height:36px;border:1px solid var(--line);border-radius:9px;color:var(--muted)}\n.pz .pz-search input[type=search] {border:0;width:100%;padding-left:0;color:var(--ink);background:transparent}\n.pz .pz-tasks {display:flex;flex-direction:column;gap:14px}\n.pz .pz-tasks .pz-task+h3 {margin-top:12px}\n.pz .pz-task {display:flex;flex-direction:column;gap:13px;font-size:14px}\n.pz .pz-task small {overflow-wrap:anywhere;margin-top:4px}\n.pz .pz-task .pz-inline {gap:8px}\n.pz .pz-title-link {text-align:left;font-weight:600}\n.pz .pz-title-link:hover {color:var(--accent)}\n.pz progress {width:100%;height:7px;accent-color:var(--blue);border-radius:8px;overflow:hidden;border:none;background:var(--light)}\n.pz progress::-webkit-progress-bar {background:var(--light)}\n.pz progress::-webkit-progress-value {background:var(--blue);border-radius:10px}\n.pz .pz-modal {position:fixed;inset:0;margin:auto;max-width:min(94vw,560px);width:100%;max-height:86vh;overflow:auto;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 8px 55px #0002;overscroll-behavior:contain}\n.pz .pz-modal[open] {display:flex;flex-direction:column;gap:18px}\n.pz .pz-modal>* {flex-shrink:0}\n.pz .pz-modal>.pz-row:first-child {font-size:17px}\n.pz .pz-modal p {font-size:14px;line-height:1.8;color:var(--muted)}\n.pz .pz-modal .pz-task {padding:14px;border-radius:11px}\n.pz .pz-destination {display:grid;gap:7px;min-width:0;padding:0 0 16px;border-bottom:1px solid var(--line)}\n.pz .pz-destination .pz-path {font-size:13px;overflow-wrap:anywhere;max-height:6em;overflow:auto}\n.pz .pz-msg {background:var(--light);padding:10px 12px;font-size:13px;overflow-wrap:anywhere;border-radius:10px;margin:0 0 16px}\n.pz .pz-modal .pz-msg {margin:0}\n.pz .pz-engine {background:var(--soft);padding:14px 16px}\n.pz .pz-engine .pz-grow {flex:1 1 320px}\n.pz .pz-engine small {margin-top:3px;font-variant-numeric:tabular-nums}\n.pz .pz-engine b {color:var(--accent);font-variant-numeric:tabular-nums}\n.pz .pz-engine progress {display:block;margin:7px 0 5px;appearance:none}\n.pz .pz-engine progress:indeterminate {background:linear-gradient(100deg,var(--light) 30%,color-mix(in srgb,var(--blue) 40%,transparent) 50%,var(--light) 70%) 100% 0/300% 100%}\n.pz .pz-engine progress:indeterminate::-webkit-progress-bar {background:transparent}\n@keyframes pz-wait {to {background-position:0 0}}\n@media (prefers-reduced-motion:no-preference) {\n  .pz .pz-engine progress:indeterminate {animation:pz-wait 1.8s linear infinite}\n}\n.pz .pz-engine label {color:var(--muted)}\n.pz .pz-engine .pz-btn {color:var(--accent)}\n.pz .pz-engine .pz-install {background:var(--blue);border-color:transparent;color:white}\n.pz .pz-engine .pz-install:not(:disabled):hover {background:#3556c4;color:white}\n.pz .pz-notice {width:fit-content;max-width:90%;position:sticky;bottom:22px;margin:0 auto;padding:11px 16px;color:#fff;-webkit-text-fill-color:#fff;background:#242834;border-radius:12px;box-shadow:0 4px 20px #0002;pointer-events:none;font-size:13px;overflow-wrap:anywhere}\n.pz .pz-notice.error {background:#b9423c;color:#fff}\n.pz:has(dialog[open])>.pz-notice {display:none}\n@container pz (max-width:875px) {\n  .pz .pz-content {padding:24px}\n  .pz .pz-columns {gap:14px;grid-template-columns:minmax(0,1fr) minmax(328px,1fr)}\n  .pz :is(.pz-source,.pz-settings) {padding:16px}\n  .pz .pz-card {gap:10px;padding:10px}\n  .pz .pz-cover {width:42px;height:60px}\n  .pz .pz-card {font-size:13px}\n}\n@container pz (max-width:720px) {\n  .pz .pz-columns {grid-template-columns:minmax(0,1fr)}\n  .pz .pz-cards {grid-template-columns:repeat(2,minmax(0,1fr))}\n  .pz .pz-drop {min-height:200px}\n  .pz .pz-art {width:94px;height:67px}\n  .pz .pz-model,.pz .pz-segments {max-width:none}\n  .pz .list .pz-card .pz-grow {display:block}\n  .pz .pz-task {padding:15px}\n}\n@container pz (max-width:490px) {\n  .pz .pz-content {padding:16px 12px 48px}\n  .pz nav {margin:14px 0;gap:18px}\n  .pz .pz-cards {grid-template-columns:minmax(0,1fr)}\n  .pz header>.pz-inline {gap:7px}\n  .pz header .pz-inline:first-child {gap:9px}\n  .pz .pz-logo {width:37px;height:37px;border-radius:10px}\n  .pz header small {display:none}\n  .pz h2 {font-size:18px}\n  .pz .pz-task .pz-row {gap:6px}\n  .pz .pz-settings .pz-inline {gap:9px}\n  .pz .pz-btn {padding:0 7px}\n}\n.pz .pz-matches {max-height:150px;overflow:auto}\n.pz .pz-files {display:flex;flex-wrap:wrap;gap:9px}\n.pz .pz-files strong {width:100%;font-size:13px;color:var(--muted)}\n.pz .pz-files .pz-btn {flex:1;height:46px;justify-content:space-between;flex-direction:row-reverse}\n.pz .pz-file-actions {border-top:1px solid var(--line);padding-top:16px}\n.pz .pz-tasks .pz-segments {width:auto;min-width:260px}\n.pz .pz-history {border-top:1px solid var(--line);padding-top:10px}\n.pz .pz-history .pz-task {border:none;border-radius:0;padding:14px 0 0;font-size:13px;gap:8px}\n.pz .pz-history .pz-task+.pz-task {margin-top:12px;border-top:1px solid var(--line)}\n.pz .pz-card[aria-pressed=true] {border-color:var(--blue);background:var(--light)}\n.pz .pz-pick-mark {display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--line);border-radius:5px;flex:none}\n.pz .pz-card[aria-pressed=true] .pz-pick-mark {color:white;background:var(--blue);border-color:var(--blue)}\n";
+const css = ".pz {\n  --bg:var(--dsw-alias-bg-base,#fff);\n  --card:var(--dsw-alias-bg-layer-1,#fff);\n  --ink:var(--dsw-alias-label-primary,#22242b);\n  --muted:var(--dsw-alias-label-secondary,#626772);\n  --line:var(--dsw-alias-border-l2,#e3e5ea);\n  --hover:var(--dsw-alias-interactive-bg-hover,#f4f5f8);\n  --blue:#4366d8;\n  --accent:color-mix(in srgb,var(--blue) 78%,var(--ink));\n  --soft:color-mix(in srgb,var(--blue) 9%,var(--bg));\n  --light:color-mix(in srgb,var(--ink) 3.5%,var(--bg));\n  --red:color-mix(in srgb,#ec5555 77%,var(--ink));\n  display:block;flex:1 1 auto;height:100%;min-height:0;width:100%;min-width:0;\n  overflow:auto;overscroll-behavior:contain;container:pz / inline-size;\n  background:var(--bg);color:var(--ink);font:inherit;font-size:14px;line-height:1.55;\n  -webkit-user-select:text;user-select:text;cursor:auto;\n}\n@media (prefers-color-scheme:dark) {\n  .pz {--bg:var(--dsw-alias-bg-base,#1c1d20);--card:var(--dsw-alias-bg-layer-1,#232428);\n    --ink:var(--dsw-alias-label-primary,#f1f2f5);--muted:var(--dsw-alias-label-secondary,#a6aab3);\n    --line:var(--dsw-alias-border-l2,#36373c);--hover:var(--dsw-alias-interactive-bg-hover,#33353b)}\n}\n.pz *, .pz *::before, .pz *::after {box-sizing:border-box}\n.pz svg {flex:none;display:inline-block;vertical-align:middle}\n.pz :is(h2,h3,p) {margin:0;color:inherit}\n.pz h2 {font-size:23px;line-height:1.35;font-weight:650;letter-spacing:-.5px}\n.pz h3 {display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}\n.pz strong, .pz b {font-weight:600}\n.pz small {display:block;font-size:12px;color:var(--muted);line-height:1.6}\n.pz :is(button,select,input) {font:inherit;color:inherit;line-height:1.4;margin:0;min-width:0}\n.pz button {border:0;background:none;cursor:pointer;padding:0;transition:background .16s,border-color .16s,color .16s;user-select:none}\n.pz button:disabled {cursor:not-allowed;opacity:.48}\n.pz :is(button,summary,select,input):focus-visible {outline:2px solid var(--blue);outline-offset:2px}\n.pz :is(select,input:not([type=checkbox])) {background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px;height:36px;font-size:13px;max-width:100%}\n.pz input[hidden] {display:none}\n.pz select {cursor:pointer;appearance:auto}\n.pz .pz-path {overflow-wrap:anywhere;user-select:all}\n.pz input[type=checkbox] {appearance:auto;width:15px;height:15px;accent-color:var(--blue);cursor:pointer}\n.pz .pz-row, .pz .pz-inline {display:flex;align-items:center;gap:10px}\n.pz .pz-row {justify-content:space-between;min-width:0}\n.pz .pz-wrap {flex-wrap:wrap}\n.pz .pz-grow {min-width:0;flex:1}\n.pz .pz-elide, .pz .pz-card strong {display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%}\n.pz .pz-btn, .pz .pz-cta {display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;white-space:nowrap;font-size:13px;font-weight:500;background:var(--card);border:1px solid var(--line);border-radius:9px;flex:none}\n.pz .pz-btn.ghost {border-color:transparent;background:none;color:var(--muted);padding:0 6px}\n.pz .pz-btn:has(>svg:only-child)[aria-label] {padding:0;width:34px}\n.pz .pz-btn:not(:disabled):hover {background:var(--hover);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 12%,var(--line))}\n.pz .pz-btn.ghost:hover {border-color:transparent}\n.pz .pz-content {width:100%;max-width:1160px;margin:auto;padding:clamp(22px,4cqw,50px) clamp(20px,5cqw,60px) 60px}\n.pz header .pz-inline:first-child {gap:14px}\n.pz .pz-logo {display:grid;place-items:center;width:48px;height:48px;border-radius:14px;color:var(--accent);background:var(--soft)}\n.pz header small {letter-spacing:.25px}\n.pz .pz-badge {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}\n.pz .pz-badge i {width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.68}\n.pz .pz-badge:is(.ready,.done,.translated) {color:color-mix(in srgb,#1cad79 80%,var(--ink))}\n.pz .pz-badge:is(.ready,.done,.running) i {opacity:1}\n.pz .pz-badge.running {color:var(--accent)}\n.pz .pz-badge:is(.starting,.queued,.unavailable) {color:color-mix(in srgb,#e09727 83%,var(--ink))}\n.pz .pz-badge.failed, .pz .pz-warn, .pz .danger {color:var(--red)}\n.pz nav {display:flex;align-items:center;gap:30px;margin:26px 0;border-bottom:1px solid var(--line)}\n.pz nav button {display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;color:var(--muted);height:44px;border-bottom:2px solid transparent;margin-bottom:-1px}\n.pz nav button:hover {color:var(--ink)}\n.pz nav button[aria-current] {color:var(--accent);border-color:var(--accent);font-weight:600}\n.pz nav span {font-size:12px;border-radius:7px;padding:0 6px;color:var(--accent);background:var(--soft)}\n.pz .pz-columns {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(354px,1fr);gap:20px}\n.pz :is(.pz-source,.pz-settings,.pz-task,.pz-empty,.pz-card) {border:1px solid var(--line);border-radius:16px;background:var(--card);padding:20px 22px}\n.pz .pz-source, .pz .pz-settings {display:flex;flex-direction:column;gap:16px;min-width:0}\n.pz .pz-source {gap:14px}\n.pz .pz-source>small {text-align:center}\n.pz .pz-drop {border:1.5px dashed color-mix(in srgb,var(--blue) 33%,var(--line));border-radius:13px;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:265px;background:color-mix(in srgb,var(--blue) 3%,var(--card));color:var(--muted);font-size:13px;padding:18px}\n.pz .pz-drop.over {border-color:var(--blue);background:var(--soft)}\n.pz .pz-drop.over>* {pointer-events:none}\n.pz .pz-drop.compact {flex:none;min-height:82px}\n.pz .pz-drop strong {font-size:17px;color:var(--ink)}\n.pz .pz-drop .pz-inline {justify-content:center;flex-wrap:wrap;margin-top:14px}\n.pz .pz-drop.compact .pz-inline {margin-top:0}\n.pz .pz-drop .pz-btn {background:var(--card);height:36px;color:var(--ink);padding:0 15px}\n.pz .pz-drop .pz-btn:first-child {color:var(--accent);border-color:color-mix(in srgb,var(--blue) 25%,var(--line))}\n.pz .pz-art {color:var(--accent);margin-bottom:3px}\n.pz .pz-selected {display:flex;flex-direction:column;gap:4px;flex:1;overflow:auto;max-height:270px}\n.pz .pz-selected .pz-row {padding:9px 4px}\n.pz .pz-selected .pz-row+.pz-row {border-top:1px solid var(--line)}\n.pz .pz-pdf {color:#dc5c50;background:color-mix(in srgb,#de5246 10%,var(--card));font-size:11px;font-weight:700;padding:10px 6px;border-radius:7px}\n.pz .pz-langs {display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);align-items:center;gap:8px}\n.pz .pz-langs select {height:40px;font-size:14px;font-weight:500}\n.pz .pz-settings>.pz-row {font-size:13px}\n.pz .pz-settings>.pz-row>span {color:var(--muted);flex:none}\n.pz .pz-model, .pz .pz-segments {width:72%;max-width:275px}\n.pz .pz-model {position:relative;min-width:0}\n.pz .pz-model-trigger {display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:9px;width:100%;height:36px;padding:0 10px;text-align:left}\n.pz .pz-model-trigger:hover, .pz .pz-model-trigger[aria-expanded=true] {border-color:var(--accent)}\n.pz .pz-model-trigger .pz-elide span {color:var(--muted);font-size:12px}\n.pz .pz-model-pop {position:absolute;z-index:10;right:0;top:calc(100% + 5px);width:max(100%,min(310px,81cqw));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 5px 26px #0002}\n.pz .pz-model-search {display:flex;align-items:center;gap:8px;padding:2px 9px 5px;color:var(--muted);border-bottom:1px solid var(--line)}\n.pz .pz-model-search input[type=text] {padding:0;flex:1;outline:0;border:none;background:transparent;color:var(--ink)}\n.pz .pz-model-list {max-height:min(330px,42vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}\n.pz .pz-model-list .pz-group {padding:9px 9px 3px;color:var(--muted);overflow-wrap:anywhere;text-align:left}\n.pz .pz-model-list button {padding:9px;display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:8px;border-radius:8px}\n.pz .pz-model-list button[aria-selected=true] {color:var(--accent)}\n.pz .pz-model-list button:hover, .pz .pz-model-list:not(:hover) .pz-cursor {background:var(--hover)}\n.pz .pz-rates {display:grid;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}\n.pz .pz-rate-fields {display:grid;grid-template-columns:2fr 3fr;gap:14px}\n.pz .pz-rate-fields label {min-width:0;font-size:13px}\n.pz .pz-rate-fields select {display:block;width:100%;margin-top:6px}\n.pz .pz-rates .pz-btn {font-size:12px;height:30px;padding:0 10px}\n.pz .pz-segments {display:flex;background:var(--light);border-radius:9px;padding:3px;gap:2px}\n.pz .pz-segments button {border:1px solid transparent;flex:1;color:var(--muted);height:29px;border-radius:7px;white-space:nowrap}\n.pz .pz-segments button:hover {color:var(--ink)}\n.pz .pz-segments button[aria-pressed=true] {border-color:var(--line);background:var(--card);box-shadow:0 1px 3px #00000009;color:var(--ink);font-weight:500}\n.pz .pz-check {display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px}\n.pz .pz-settings .pz-inline {gap:14px}\n.pz .pz-options {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0 0}\n.pz details {border-top:1px solid var(--line);padding-top:13px}\n.pz summary {cursor:pointer;color:var(--muted);font-size:13px}\n.pz summary::marker {font-size:11px}\n.pz .pz-cta {margin-top:auto;width:100%;background:var(--blue);border:0;color:white;font-size:14px;letter-spacing:.3px;height:42px;border-radius:10px;font-weight:600}\n.pz .pz-cta:not(:disabled):hover {background:#3555bc}\n.pz .pz-cta:disabled {background:color-mix(in srgb,var(--blue) 58%,var(--card));opacity:1}\n.pz .pz-recent {margin-top:28px}\n.pz .pz-recent>.pz-row {margin-bottom:12px}\n.pz .pz-empty {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--muted);font-size:13px;gap:16px;min-height:112px;background:transparent}\n.pz .pz-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}\n.pz .pz-cards.list {grid-template-columns:minmax(0,1fr);gap:8px}\n.pz .pz-card {display:flex;align-items:center;gap:14px;text-align:left;padding:14px;font-size:14px;border-radius:13px}\n.pz .pz-card:hover {background:var(--hover);border-color:color-mix(in srgb,var(--blue) 35%,var(--line))}\n.pz .pz-cover {display:grid;place-items:center;width:60px;height:82px;flex:none;overflow:hidden;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--light)}\n.pz .pz-cover img {object-fit:contain;width:100%;height:100%}\n.pz .pz-card small {margin:4px 0}\n.pz .list .pz-cover {height:54px;width:40px}\n.pz .list .pz-card .pz-grow {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 130px 90px;gap:12px}\n.pz .pz-library>.pz-row {margin-bottom:18px}\n.pz .pz-search {display:flex;align-items:center;gap:8px;padding-left:12px;flex:1;min-width:172px;height:36px;border:1px solid var(--line);border-radius:9px;color:var(--muted)}\n.pz .pz-search input[type=search] {border:0;width:100%;padding-left:0;color:var(--ink);background:transparent}\n.pz .pz-tasks {display:flex;flex-direction:column;gap:10px}\n.pz .pz-tasks .pz-task+h3 {margin-top:12px}\n.pz .pz-task {display:flex;flex-direction:column;padding:14px 18px;gap:9px;font-size:14px}\n.pz .pz-task small {overflow-wrap:anywhere;margin-top:2px}\n.pz .pz-task .pz-inline {gap:8px}\n.pz .pz-title-link {text-align:left;font-weight:600}\n.pz .pz-title-link:hover {color:var(--accent)}\n.pz progress {width:100%;height:7px;accent-color:var(--blue);border-radius:8px;overflow:hidden;border:none;background:var(--light)}\n.pz progress::-webkit-progress-bar {background:var(--light)}\n.pz progress::-webkit-progress-value {background:var(--blue);border-radius:10px}\n.pz .pz-modal {position:fixed;inset:0;margin:auto;max-width:min(94vw,560px);width:100%;max-height:86vh;overflow:auto;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 8px 55px #0002;overscroll-behavior:contain}\n.pz .pz-modal[open] {display:flex;flex-direction:column;gap:18px}\n.pz .pz-modal>* {flex-shrink:0}\n.pz .pz-modal>.pz-row:first-child {font-size:17px}\n.pz .pz-modal p {font-size:14px;line-height:1.8;color:var(--muted)}\n.pz .pz-modal .pz-task {padding:14px;border-radius:11px}\n.pz .pz-destination {display:grid;gap:7px;min-width:0;padding:0 0 16px;border-bottom:1px solid var(--line)}\n.pz .pz-destination .pz-path {font-size:13px;overflow-wrap:anywhere;max-height:6em;overflow:auto}\n.pz .pz-msg {background:var(--light);padding:10px 12px;font-size:13px;overflow-wrap:anywhere;border-radius:10px;margin:0 0 16px}\n.pz .pz-modal .pz-msg {margin:0}\n.pz .pz-engine {background:var(--soft);padding:14px 16px}\n.pz .pz-engine .pz-grow {flex:1 1 320px}\n.pz .pz-engine small {margin-top:3px;font-variant-numeric:tabular-nums}\n.pz .pz-engine b {color:var(--accent);font-variant-numeric:tabular-nums}\n.pz .pz-engine progress {display:block;margin:7px 0 5px;appearance:none}\n.pz .pz-engine progress:indeterminate {background:linear-gradient(100deg,var(--light) 30%,color-mix(in srgb,var(--blue) 40%,transparent) 50%,var(--light) 70%) 100% 0/300% 100%}\n.pz .pz-engine progress:indeterminate::-webkit-progress-bar {background:transparent}\n@keyframes pz-wait {to {background-position:0 0}}\n@media (prefers-reduced-motion:no-preference) {\n  .pz .pz-engine progress:indeterminate {animation:pz-wait 1.8s linear infinite}\n}\n.pz .pz-engine label {color:var(--muted)}\n.pz .pz-engine .pz-btn {color:var(--accent)}\n.pz .pz-engine .pz-install {background:var(--blue);border-color:transparent;color:white}\n.pz .pz-engine .pz-install:not(:disabled):hover {background:#3556c4;color:white}\n.pz .pz-notice {width:fit-content;max-width:90%;position:sticky;bottom:22px;margin:0 auto;padding:11px 16px;color:#fff;-webkit-text-fill-color:#fff;background:#242834;border-radius:12px;box-shadow:0 4px 20px #0002;pointer-events:none;font-size:13px;overflow-wrap:anywhere}\n.pz .pz-notice.error {background:#b9423c;color:#fff}\n.pz:has(dialog[open])>.pz-notice {display:none}\n@container pz (max-width:875px) {\n  .pz .pz-content {padding:24px}\n  .pz .pz-columns {gap:14px;grid-template-columns:minmax(0,1fr) minmax(328px,1fr)}\n  .pz :is(.pz-source,.pz-settings) {padding:16px}\n  .pz .pz-card {gap:10px;padding:10px}\n  .pz .pz-cover {width:42px;height:60px}\n  .pz .pz-card {font-size:13px}\n}\n@container pz (max-width:720px) {\n  .pz .pz-columns {grid-template-columns:minmax(0,1fr)}\n  .pz .pz-cards {grid-template-columns:repeat(2,minmax(0,1fr))}\n  .pz .pz-drop {min-height:200px}\n  .pz .pz-art {width:94px;height:67px}\n  .pz .pz-model,.pz .pz-segments {max-width:none}\n  .pz .list .pz-card .pz-grow {display:block}\n  .pz .pz-task {padding:15px}\n}\n@container pz (max-width:490px) {\n  .pz .pz-content {padding:16px 12px 48px}\n  .pz nav {margin:14px 0;gap:18px}\n  .pz .pz-cards {grid-template-columns:minmax(0,1fr)}\n  .pz header>.pz-inline {gap:7px}\n  .pz header .pz-inline:first-child {gap:9px}\n  .pz .pz-logo {width:37px;height:37px;border-radius:10px}\n  .pz header small {display:none}\n  .pz h2 {font-size:18px}\n  .pz .pz-task .pz-row {gap:6px}\n  .pz .pz-settings .pz-inline {gap:9px}\n  .pz .pz-btn {padding:0 7px}\n}\n.pz .pz-match {display:flex;gap:5px;flex-wrap:wrap;align-items:center;color:color-mix(in srgb,#199a71 80%,var(--ink));font-size:12px;margin-top:3px}\n.pz .pz-match button {color:var(--accent);margin-left:5px;font-weight:600}\n.pz .pz-match button:hover {text-decoration:underline}\n.pz .pz-files {display:flex;flex-wrap:wrap;gap:9px}\n.pz .pz-files strong {width:100%;font-size:13px;color:var(--muted)}\n.pz .pz-files .pz-file {flex:1 1 160px;height:46px;justify-content:flex-start;gap:10px}\n.pz .pz-file svg:first-child {color:var(--accent)}\n.pz .pz-file.original svg:first-child {color:var(--red)}\n.pz .pz-file.glossary svg:first-child {color:color-mix(in srgb,#249975 85%,var(--ink))}\n.pz .pz-file svg:last-child {margin-left:auto;color:var(--muted)}\n.pz .pz-file-actions {border-top:1px solid var(--line);padding-top:16px}\n.pz .pz-tasks .pz-segments {width:auto;min-width:260px}\n.pz .pz-history {border-top:1px solid var(--line);padding-top:10px}\n.pz .pz-history .pz-task {border:none;border-radius:0;padding:14px 0 0;font-size:13px;gap:8px}\n.pz .pz-history .pz-task+.pz-task {margin-top:12px;border-top:1px solid var(--line)}\n.pz .pz-card[aria-pressed=true] {border-color:var(--blue);background:var(--light)}\n.pz .pz-pick-mark {display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--line);border-radius:5px;flex:none}\n.pz .pz-card[aria-pressed=true] .pz-pick-mark {color:white;background:var(--blue);border-color:var(--blue)}\n";
 // Runs in DSH's client module factory. Only use modules supplied by the shell.
 const React = require('react');
 const { useEffect, useState, useRef, useSyncExternalStore } = React;
@@ -27,6 +27,8 @@ const active = j => j.status === 'running' || j.status === 'queued';
 const size = bytes => bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 const date = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const paths = {
+    dual: 'M3 4h18v16H3zM12 4v16M6 9h3m-3 4h3m6-4h3m-3 4h3',
+    table: 'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',
     logo: 'M12 6c-2-2-5-2-10-2v15c5 0 8 0 10 2 2-2 5-2 10-2V4c-5 0-8 0-10 2v15M5 10h4m-2-2v1m-1 4c1-1 2-2 2-3m-2 1 3 3m6 1 2-6 2 6m-3-2h2',
     power: 'M12 2v10m-6-7a9 9 0 1 0 12 0', settings: 'M3 6h10m4 0h4M3 18h4m4 0h10M3 12h4m4 0h10M17 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
     swap: 'M3 8h17l-4-4M21 16H4l4 4', up: 'M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
@@ -277,7 +279,7 @@ function apply(ctx) {
         notify(problem(error.message), true);
     } };
     const tabs = () => ({ home: t('开始翻译', 'Translate'), library: t('我的文库', 'Library'), jobs: t('翻译任务', 'Tasks') });
-    const states = () => ({ stopped: t('未启动', 'Stopped'), starting: t('正在启动', 'Starting'), ready: t('服务就绪', 'Ready'), running: t('翻译中', 'Translating'), failed: t('失败', 'Failed'), done: t('已完成', 'Completed'), queued: t('等待中', 'Queued'), cancelled: t('已取消', 'Cancelled'), empty: t('未翻译', 'Untranslated') });
+    const states = () => ({ stopped: t('未启动', 'Stopped'), starting: t('正在启动', 'Starting'), ready: t('服务就绪', 'Ready'), running: t('翻译中', 'Translating'), failed: t('失败', 'Failed'), done: t('已完成', 'Completed'), queued: t('等待中', 'Queued'), cancelled: t('已取消', 'Cancelled'), translated: t('已翻译', 'Translated'), unavailable: t('译文缺失', 'PDF missing'), empty: t('未翻译', 'Untranslated') });
     const outputs = () => ({ dual: t('双语 PDF', 'Bilingual PDF'), mono: t('单语 PDF', 'Translated PDF'), glossary: t('术语表 CSV', 'Glossary CSV'), original: t('原文 PDF', 'Original PDF') });
     function Button({ icon, title, children, className = '', ...props }) {
         return React.createElement("button", { type: "button", title: title, "aria-label": title, className: 'pz-btn ' + className, ...props },
@@ -481,7 +483,7 @@ function apply(ctx) {
                 React.createElement("p", null, t('查看文库、上传或导出不需要启动翻译服务。点击翻译后自动启动，首次使用可能需要下载模型。', 'The worker starts on demand. Browsing, uploading and exporting work offline. First launch may download assets.')),
                 React.createElement(Button, { icon: "external", disabled: s.opening, onClick: () => perform(async () => { await store.legacy(); toggle(false); }) }, s.opening ? t('正在启动…', 'Opening…') : t('用默认浏览器打开旧版 WebUI', 'Open legacy WebUI in default browser'))));
     }
-    function FilePicker({ state: s }) {
+    function FilePicker({ state: s, matches, view }) {
         const file = useRef(null);
         const [drag, setDrag] = useState(false);
         const docs = s.docs.filter(d => s.selected.includes(d.id) && !d.trash);
@@ -526,7 +528,11 @@ function apply(ctx) {
                 React.createElement("span", { className: "pz-pdf" }, "PDF"),
                 React.createElement("div", { className: "pz-grow" },
                     React.createElement("div", { className: "pz-elide", title: d.name }, d.name),
-                    React.createElement("small", null, size(d.size))),
+                    React.createElement("small", null, size(d.size)),
+                    matches[d.id] && React.createElement("div", { className: "pz-match", role: "status" },
+                        React.createElement(Icon, { icon: "check", size: 14 }),
+                        t('已有相同配置的译文', 'Matching translation available'),
+                        React.createElement("button", { onClick: () => view(d.id) }, t('查看译文', 'View translation')))),
                 React.createElement(Button, { icon: "x", className: "ghost", disabled: !!s.uploading, title: t('从本次移除', 'Remove'), onClick: () => set({ selected: s.selected.filter(id => id !== d.id) }) })))),
             React.createElement("small", null, t('文件保存在本机文库。开始翻译后才向所选模型发送待译文本。', 'Files stay in your local library. Only translation sends text to the selected model.')));
     }
@@ -706,56 +712,53 @@ function apply(ctx) {
                 send(false);
             }
         });
-        return React.createElement("section", { className: "pz-settings" },
-            React.createElement("div", { className: "pz-row" },
-                React.createElement("h3", null, t('翻译设置', 'Translation settings')),
-                React.createElement(Button, { className: "ghost", onClick: () => set({ options: defaults, range: 'all' }) }, t('恢复默认', 'Reset'))),
-            React.createElement("div", { className: "pz-langs" },
-                language('from'),
-                React.createElement(Button, { icon: "swap", className: "ghost", title: t('交换语言', 'Swap languages'), onClick: () => change({ from: o.to, to: o.from }) }),
-                language('to')),
-            React.createElement(ModelPicker, { state: s, change: change }),
-            !s.loadingModels && !hasModel && React.createElement("small", { className: "pz-warn" }, t('请从 DSH 模型列表中选择可用模型。', 'Choose an available DSH model.')),
-            React.createElement("div", { className: "pz-row" },
-                React.createElement("span", null, t('翻译范围', 'Pages')),
-                React.createElement("div", { className: "pz-segments" }, Object.entries({ all: t('全文', 'All'), first: t('第 1 页', 'First'), custom: t('自定义', 'Custom') }).map(([v, text]) => React.createElement("button", { key: v, "aria-pressed": s.range === v, onClick: () => set({ range: v, options: { ...o, pages: v === 'first' ? '1' : '' } }) }, text)))),
-            s.range === 'custom' && React.createElement("input", { "aria-label": t('页码范围', 'Page ranges'), value: o.pages, placeholder: t('页码范围，例如 1-3,5,8', 'Page range, e.g. 1-3,5,8'), onChange: e => change({ pages: e.target.value.replaceAll('，', ',').replace(/\s/g, '') }) }),
-            React.createElement("div", { className: "pz-row pz-wrap" },
-                React.createElement("span", null, t('输出格式', 'Output')),
-                React.createElement("div", { className: "pz-inline pz-wrap" },
-                    checked('dual', t('双语版', 'Bilingual')),
-                    checked('mono', t('单语版', 'Translated')),
-                    checked('glossary', t('术语表', 'Glossary')))),
-            React.createElement("details", null,
-                React.createElement("summary", null, t('高级设置', 'Advanced options')),
-                React.createElement(RateSettings, { defaults: s.defaultRates, options: o, change: change }),
-                React.createElement("div", { className: "pz-options" },
-                    checked('tables', t('翻译表格', 'Translate tables')),
-                    checked('alternating', t('交替双语页', 'Alternating pages')),
-                    checked('ocr', t('扫描件兼容', 'Scan compatibility')),
-                    checked('ignoreCache', t('忽略翻译缓存', 'Ignore cache')))),
-            !(o.mono || o.dual) && React.createElement("small", { className: "pz-warn" }, problem('format')),
-            o.from === o.to && React.createElement("small", { className: "pz-warn" }, problem('languages')),
-            ids.length < s.selected.length && React.createElement("small", null, t('已在队列中的文档将跳过。', 'Already queued documents will be skipped.')),
-            plan?.error && React.createElement("small", { className: "pz-warn" }, problem(plan.error)),
-            !!found.length && React.createElement("div", { className: "pz-msg", role: "status" },
-                React.createElement("strong", null, t(`${found.length} 篇已有相同配置的译文`, `${found.length} matching translations`)),
-                React.createElement("div", { className: "pz-matches" }, found.map(id => React.createElement("div", { key: id, className: "pz-row" },
-                    React.createElement("span", { className: "pz-elide" }, s.docs.find(d => d.id === id)?.name),
-                    React.createElement(Button, { className: "ghost", onClick: () => view(id) }, t('查看译文', 'View translation'))))),
-                !all && React.createElement("label", { className: "pz-check" },
-                    React.createElement("input", { type: "checkbox", checked: repeat, onChange: e => toggle(e.target.checked ? key : null) }),
-                    t('同时重新翻译已有译文的文档', 'Also retranslate matches'))),
-            React.createElement("button", { className: "pz-cta", onClick: queue, disabled: !s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length },
-                React.createElement(Icon, { icon: "play" }),
-                checking && !plan ? t('正在检查译文…', 'Checking…') : all ? t('重新翻译', 'Translate again') : t('开始翻译', 'Translate'),
-                s.selected.length > 1 ? ` (${targets.length})` : ''),
-            confirm === key && React.createElement(Dialog, { title: t('已有相同配置的译文', 'Matching translations found'), close: () => ask(false) },
-                React.createElement("p", null, t(`重新翻译 ${found.length} 篇文档会再次消耗模型额度。成功后优先显示新译文，原文件保留。`, `Retranslating ${found.length} documents uses additional quota. New results become primary only on success. Existing files are kept.`)),
+        return React.createElement(React.Fragment, null,
+            React.createElement(FilePicker, { state: s, matches: matches, view: view }),
+            React.createElement("section", { className: "pz-settings" },
+                React.createElement("div", { className: "pz-row" },
+                    React.createElement("h3", null, t('翻译设置', 'Translation settings')),
+                    React.createElement(Button, { className: "ghost", onClick: () => set({ options: defaults, range: 'all' }) }, t('恢复默认', 'Reset'))),
+                React.createElement("div", { className: "pz-langs" },
+                    language('from'),
+                    React.createElement(Button, { icon: "swap", className: "ghost", title: t('交换语言', 'Swap languages'), onClick: () => change({ from: o.to, to: o.from }) }),
+                    language('to')),
+                React.createElement(ModelPicker, { state: s, change: change }),
+                !s.loadingModels && !hasModel && React.createElement("small", { className: "pz-warn" }, t('请从 DSH 模型列表中选择可用模型。', 'Choose an available DSH model.')),
+                React.createElement("div", { className: "pz-row" },
+                    React.createElement("span", null, t('翻译范围', 'Pages')),
+                    React.createElement("div", { className: "pz-segments" }, Object.entries({ all: t('全文', 'All'), first: t('第 1 页', 'First'), custom: t('自定义', 'Custom') }).map(([v, text]) => React.createElement("button", { key: v, "aria-pressed": s.range === v, onClick: () => set({ range: v, options: { ...o, pages: v === 'first' ? '1' : '' } }) }, text)))),
+                s.range === 'custom' && React.createElement("input", { "aria-label": t('页码范围', 'Page ranges'), value: o.pages, placeholder: t('页码范围，例如 1-3,5,8', 'Page range, e.g. 1-3,5,8'), onChange: e => change({ pages: e.target.value.replaceAll('，', ',').replace(/\s/g, '') }) }),
                 React.createElement("div", { className: "pz-row pz-wrap" },
-                    found.length === 1 && React.createElement(Button, { onClick: () => view(found[0]) }, t('查看已有译文', 'View existing translation')),
-                    React.createElement(Button, { onClick: () => ask(false) }, t('取消', 'Cancel')),
-                    React.createElement(Button, { onClick: queue }, t('确认重新翻译', 'Confirm retranslation')))));
+                    React.createElement("span", null, t('输出格式', 'Output')),
+                    React.createElement("div", { className: "pz-inline pz-wrap" },
+                        checked('dual', t('双语版', 'Bilingual')),
+                        checked('mono', t('单语版', 'Translated')),
+                        checked('glossary', t('术语表', 'Glossary')))),
+                React.createElement("details", null,
+                    React.createElement("summary", null, t('高级设置', 'Advanced options')),
+                    React.createElement(RateSettings, { defaults: s.defaultRates, options: o, change: change }),
+                    React.createElement("div", { className: "pz-options" },
+                        checked('tables', t('翻译表格', 'Translate tables')),
+                        checked('alternating', t('交替双语页', 'Alternating pages')),
+                        checked('ocr', t('扫描件兼容', 'Scan compatibility')),
+                        checked('ignoreCache', t('忽略翻译缓存', 'Ignore cache')))),
+                !(o.mono || o.dual) && React.createElement("small", { className: "pz-warn" }, problem('format')),
+                o.from === o.to && React.createElement("small", { className: "pz-warn" }, problem('languages')),
+                ids.length < s.selected.length && React.createElement("small", null, t('已在队列中的文档将跳过。', 'Already queued documents will be skipped.')),
+                plan?.error && React.createElement("small", { className: "pz-warn" }, problem(plan.error)),
+                !!found.length && !all && React.createElement("label", { className: "pz-check" },
+                    React.createElement("input", { type: "checkbox", checked: repeat, onChange: e => toggle(e.target.checked ? key : null) }),
+                    t(`同时重译已有译文的 ${found.length} 篇文档`, `Also retranslate ${found.length} matched documents`)),
+                React.createElement("button", { className: "pz-cta", onClick: queue, disabled: !s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length },
+                    React.createElement(Icon, { icon: "play" }),
+                    checking && !plan ? t('正在检查译文…', 'Checking…') : all ? t('重新翻译', 'Translate again') : t('开始翻译', 'Translate'),
+                    s.selected.length > 1 ? ` (${targets.length})` : ''),
+                confirm === key && React.createElement(Dialog, { title: t('已有相同配置的译文', 'Matching translations found'), close: () => ask(false) },
+                    React.createElement("p", null, t(`重新翻译 ${found.length} 篇文档会再次消耗模型额度。成功后优先显示新译文，原文件保留。`, `Retranslating ${found.length} documents uses additional quota. New results become primary only on success. Existing files are kept.`)),
+                    React.createElement("div", { className: "pz-row pz-wrap" },
+                        found.length === 1 && React.createElement(Button, { onClick: () => view(found[0]) }, t('查看已有译文', 'View existing translation')),
+                        React.createElement(Button, { onClick: () => ask(false) }, t('取消', 'Cancel')),
+                        React.createElement(Button, { onClick: queue }, t('确认重新翻译', 'Confirm retranslation'))))));
     }
     function Cover({ id }) {
         const ref = useRef(null);
@@ -777,7 +780,33 @@ function apply(ctx) {
         }, [id]);
         return React.createElement("span", { ref: ref, className: "pz-cover" }, image ? React.createElement("img", { src: 'data:image/jpeg;base64,' + image, alt: "" }) : React.createElement(Icon, { icon: "doc", size: 24 }));
     }
-    function Cards({ state: s, items, list, picker }) {
+    // Check on entry, after closing details and when new results arrive, not on each status poll.
+    function useMissingPdfs(s, docs) {
+        const [missing, update] = useState(new Set());
+        const visible = new Set(docs.filter(d => !d.trash).map(d => d.id));
+        const done = s.jobs.filter(j => j.status === 'done' && visible.has(j.doc));
+        const key = JSON.stringify(done.map(j => j.id));
+        useEffect(() => {
+            if (s.detail)
+                return;
+            let live = true;
+            const check = async () => {
+                const ids = [...new Set(done.map(j => j.doc))], unavailable = new Set();
+                for (let i = 0; live && i < ids.length; i += 100) {
+                    const batch = await store.call('missingPdfs', { ids: ids.slice(i, i + 100) });
+                    for (const id of batch)
+                        unavailable.add(id);
+                }
+                if (live)
+                    update(unavailable);
+            };
+            check().catch(() => { if (live)
+                notify(t('无法检查本地译文，请重新打开文库。', 'Cannot check local files. Reopen the library.'), true); });
+            return () => { live = false; };
+        }, [key, s.detail]);
+        return missing;
+    }
+    function Cards({ state: s, items, list, picker, missing }) {
         const latest = new Map();
         for (const job of s.jobs) {
             if (active(job) || (job.status === 'done' && !latest.has(job.doc)))
@@ -785,6 +814,7 @@ function apply(ctx) {
         }
         return React.createElement("div", { className: 'pz-cards' + (list ? ' list' : '') }, items.map(doc => {
             const job = latest.get(doc.id);
+            const status = job?.status === 'done' ? (missing.has(doc.id) ? 'unavailable' : 'translated') : job?.status || 'empty';
             const checked = picker?.selected.has(doc.id);
             const disabled = picker && (picker.locked.has(doc.id) || (!checked && picker.full));
             return React.createElement("button", { key: doc.id, className: "pz-card", "aria-pressed": checked, disabled: disabled, onClick: () => picker ? picker.toggle(doc.id) : set({ detail: doc.id, resultId: null, saved: null }) },
@@ -794,7 +824,7 @@ function apply(ctx) {
                     React.createElement("small", null,
                         size(doc.size),
                         doc.pages ? ` · ${doc.pages} ${t('页', 'pp')}` : ''),
-                    picker && s.selected.includes(doc.id) ? React.createElement("small", null, t('已添加', 'Already added')) : React.createElement(Badge, { status: job?.status || 'empty' })),
+                    picker && s.selected.includes(doc.id) ? React.createElement("small", null, t('已添加', 'Already added')) : React.createElement(Badge, { status: status })),
                 picker ? React.createElement("span", { className: "pz-pick-mark" }, checked && React.createElement(Icon, { icon: "check", size: 15 })) : list && React.createElement("small", null, date(job?.created || doc.created)));
         }));
     }
@@ -804,6 +834,7 @@ function apply(ctx) {
             if (last.has(job.doc))
                 last.set(job.doc, Math.max(job.created, last.get(job.doc)));
         const items = s.docs.filter(d => !d.trash).sort((a, b) => last.get(b.id) - last.get(a.id)).slice(0, 3);
+        const missing = useMissingPdfs(s, items);
         return React.createElement("section", { className: "pz-recent" },
             React.createElement("div", { className: "pz-row" },
                 React.createElement("h3", null,
@@ -812,15 +843,16 @@ function apply(ctx) {
                 React.createElement(Button, { className: "ghost", onClick: () => set({ tab: 'library' }) },
                     t('查看全部', 'View all'),
                     React.createElement(Icon, { icon: "arrow" }))),
-            items.length ? React.createElement(Cards, { items: items, state: s }) : React.createElement("div", { className: "pz-empty" },
+            items.length ? React.createElement(Cards, { items: items, state: s, missing: missing }) : React.createElement("div", { className: "pz-empty" },
                 React.createElement("span", null, t('上传后，原文和翻译版本会保留在本机文库。', 'Your original documents and translations will appear here.')),
                 React.createElement(Button, { icon: "folder", onClick: () => set({ importing: true }) }, t('导入历史译文', 'Import past work'))));
     }
     function LibraryView({ state: s }) {
         const [filter, choose] = useState('all');
         const [query, search] = useState('');
+        const missing = useMissingPdfs(s, s.docs);
         const done = new Set(s.jobs.filter(j => j.status === 'done').map(j => j.doc));
-        const items = s.docs.filter(d => Boolean(d.trash) === (filter === 'trash') && d.name.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || filter === 'trash' || (filter === 'done') === done.has(d.id)));
+        const items = s.docs.filter(d => Boolean(d.trash) === (filter === 'trash') && d.name.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || filter === 'trash' || filter === (missing.has(d.id) ? 'unavailable' : done.has(d.id) ? 'done' : 'empty')));
         const [draft, mark] = useState([]);
         const locked = new Set([...s.selected, ...s.jobs.filter(active).map(j => j.doc)]);
         const room = Math.max(0, 100 - s.selected.length);
@@ -833,7 +865,7 @@ function apply(ctx) {
         const picker = s.picking ? { selected, locked, full: added.length >= room,
             toggle: id => mark(selected.has(id) ? added.filter(item => item !== id) : [...added, id]) } : null;
         const finish = commit => set({ tab: 'home', picking: false, selected: commit ? [...s.selected, ...added] : s.selected });
-        const filters = { all: t('全部文档', 'All files'), done: t('已有译文', 'Translated'), empty: t('未翻译', 'Untranslated') };
+        const filters = { all: t('全部文档', 'All files'), done: t('已翻译', 'Translated'), unavailable: t('译文缺失', 'PDF missing'), empty: t('未翻译', 'Untranslated') };
         if (!picker)
             filters.trash = t('回收站', 'Trash');
         return React.createElement("section", { className: "pz-library" },
@@ -851,11 +883,11 @@ function apply(ctx) {
                 React.createElement("select", { "aria-label": t('筛选', 'Filter'), value: filter, onChange: e => choose(e.target.value) }, Object.entries(filters).map(([key, value]) => React.createElement("option", { key: key, value: key }, value))),
                 React.createElement(Button, { icon: s.list ? 'grid' : 'list', title: t('切换视图', 'Switch view'), onClick: () => set({ list: !s.list }) }),
                 !picker && React.createElement(Button, { icon: "folder", onClick: () => set({ importing: true }) }, t('导入历史译文', 'Import past work'))),
-            items.length ? React.createElement(Cards, { items: items, state: s, list: s.list, picker: picker }) : React.createElement("div", { className: "pz-empty" },
+            items.length ? React.createElement(Cards, { items: items, state: s, missing: missing, list: s.list, picker: picker }) : React.createElement("div", { className: "pz-empty" },
                 t('没有符合条件的文档', 'No matching documents'),
                 React.createElement(Button, { onClick: () => set({ tab: 'home', picking: false }) }, t('去上传', 'Upload PDF'))));
     }
-    function Export({ id, job, kind }) {
+    function Export({ id, job, kind, file }) {
         const [busy, working] = useState(false);
         const save = () => perform(async () => {
             working(true);
@@ -867,6 +899,11 @@ function apply(ctx) {
                 working(false);
             }
         });
+        if (file)
+            return React.createElement(Button, { className: 'pz-file ' + kind, disabled: busy, onClick: save },
+                React.createElement(Icon, { icon: { original: 'doc', mono: 'logo', dual: 'dual', glossary: 'table' }[kind], size: 20 }),
+                outputs()[kind],
+                React.createElement(Icon, { icon: "down" }));
         return React.createElement(Button, { icon: "down", disabled: busy, onClick: save }, outputs()[kind]);
     }
     function stageLabel(stage) {
@@ -888,9 +925,15 @@ function apply(ctx) {
             React.createElement("div", { className: "pz-row" },
                 React.createElement("div", { className: "pz-grow" },
                     detail ? React.createElement("strong", null, date(job.created)) : React.createElement("button", { className: "pz-elide pz-title-link", title: doc.name, onClick: () => set({ detail: doc.id, resultId: job.status === 'done' ? job.id : null }) }, doc.name),
-                    React.createElement("small", null,
+                    React.createElement("small", { title: `${o.provider || 'openai-codex'} · ${t('并发', 'Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1}` },
                         !detail && date(job.created) + ' · ',
-                        job.legacy ? `${t('历史导入', 'Imported')} · ${o.to}` : `${o.from} → ${o.to} · ${o.provider || 'openai-codex'} / ${o.modelName || o.model} · ${t('并发', 'Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1} · ${o.pages ? t(`第 ${o.pages} 页`, `p. ${o.pages}`) : t('全文', 'All')}`,
+                        o.from,
+                        " \u2192 ",
+                        o.to,
+                        " \u00B7 ",
+                        o.modelName || o.model,
+                        " \u00B7 ",
+                        o.pages ? t(`第 ${o.pages} 页`, `p. ${o.pages}`) : t('全文', 'All'),
                         job.started && job.finished ? ` · ${seconds}s` : '',
                         job.tokens != null ? ` · ${job.tokens.toLocaleString()} tokens` : '')),
                 React.createElement(Badge, { status: job.status }),
@@ -1006,7 +1049,7 @@ function apply(ctx) {
                 doc.pages ? ` · ${doc.pages} ${t('页', 'pp')}` : ''),
             React.createElement("section", { className: "pz-files" },
                 React.createElement("strong", null, t('原文', 'Original')),
-                React.createElement(Export, { id: doc.id, kind: "original" })),
+                React.createElement(Export, { file: true, id: doc.id, kind: "original" })),
             missing && React.createElement("small", { className: "pz-warn" }, t('未找到可用的译文 PDF，原文仍保留。', 'No usable translated PDF found. The original is retained.')),
             files === false && React.createElement("small", { className: "pz-warn" }, problem('operation')),
             results.length > 1 && React.createElement("label", { className: "pz-row" },
@@ -1017,10 +1060,10 @@ function apply(ctx) {
                     versionLabel(j))))),
             !!translations.length && React.createElement("section", { className: "pz-files" },
                 React.createElement("strong", null, t('译文', 'Translations')),
-                translations.map(kind => React.createElement(Export, { key: kind, id: doc.id, job: selected.id, kind: kind }))),
+                translations.map(kind => React.createElement(Export, { file: true, key: kind, id: doc.id, job: selected.id, kind: kind }))),
             selected?.outputs.includes('glossary') && React.createElement("section", { className: "pz-files" },
                 React.createElement("strong", null, t('术语表', 'Glossary')),
-                React.createElement(Export, { id: doc.id, job: selected.id, kind: "glossary" })),
+                React.createElement(Export, { file: true, id: doc.id, job: selected.id, kind: "glossary" })),
             React.createElement("div", { className: "pz-row pz-wrap pz-file-actions" },
                 React.createElement(Button, { icon: "folder", onClick: () => perform(() => store.call('folder', { id: doc.id })) }, t('打开文件夹', 'Open folder')),
                 React.createElement("div", { className: "pz-inline" },
@@ -1087,7 +1130,6 @@ function apply(ctx) {
                 s.saved && !doc && React.createElement(Saved, { ...s.saved }),
                 s.tab === 'home' && React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "pz-columns" },
-                        React.createElement(FilePicker, { state: s }),
                         React.createElement(Settings, { state: s })),
                     React.createElement(Recent, { state: s })),
                 s.tab === 'library' && React.createElement(LibraryView, { state: s }),

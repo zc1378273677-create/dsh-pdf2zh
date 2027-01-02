@@ -315,3 +315,19 @@ test('library picker caps select-all at 100 and allows deselection at the limit'
   picker.toggle('1')
   assert.equal(findElement(renderChild(child),'Cards').props.picker.selected.size,99)
 })
+
+test('library availability labels and missing filter agree after a failed rerun', async t => {
+  const docs=['one','two','three'].map(id=>({id,name:id+'.pdf',size:100}))
+  const jobs=[{doc:'one',id:'retry',status:'failed'}, {doc:'one',id:'v1',status:'done'}, {doc:'two',id:'v2',status:'done'}]
+  const {slots,renderChild}=await mount(t,true,{tab:'library',docs,jobs},{missingPdfs:['two']})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const child=findElement(panel(),'LibraryView')
+  renderChild(child,true); await setImmediate()
+  const tree=renderChild(child)
+  const cards=findElement(tree,'Cards')
+  const labels=elements(cards.type(cards.props),'Badge').map(b=>b.type(b.props).children.at(-1))
+  assert.deepEqual(labels,['已翻译','译文缺失','未翻译'])
+  findElement(tree,'select').props.onChange({target:{value:'unavailable'}})
+  assert.deepEqual(Array.from(findElement(renderChild(child),'Cards').props.items,d=>d.id),['two'])
+})

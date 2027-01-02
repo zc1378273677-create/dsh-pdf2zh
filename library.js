@@ -258,6 +258,26 @@ export class Library {
     return { id, duplicate }
   }
 
+  async missingPdfs(ids) {
+    check(Array.isArray(ids) && ids.length <= 100 && ids.every(id => typeof id === 'string'))
+    // Snapshot the rows before awaiting I/O. Only inspect PDFs until one version works.
+    const rows = this.db.prepare(`SELECT jobs.doc, jobs.id, jobs.outputs FROM jobs JOIN docs ON docs.id=jobs.doc
+      WHERE jobs.status='done' AND docs.trash=0 AND jobs.doc IN (SELECT value FROM json_each(?))
+      ORDER BY jobs.rowid DESC`).all(JSON.stringify(ids))
+    const missing = new Set(rows.map(row => row.doc))
+    for (const {doc,id,outputs} of rows) {
+      if (this.closed) break
+      if (!missing.has(doc)) continue
+      for (const kind of JSON.parse(outputs)) {
+        if ((kind==='mono' || kind==='dual') && await available(join(this.version(doc,id),types[kind]),kind)) {
+          missing.delete(doc)
+          break
+        }
+      }
+    }
+    return [...missing]
+  }
+
   async results(doc, requested) {
     this.doc(doc)
     const rows = this.db.prepare(`SELECT id, options, outputs, legacy FROM jobs

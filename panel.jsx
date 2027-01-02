@@ -25,6 +25,8 @@ const active = j => j.status === 'running' || j.status === 'queued'
 const size = bytes => bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`
 const date = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const paths = {
+  dual: 'M3 4h18v16H3zM12 4v16M6 9h3m-3 4h3m6-4h3m-3 4h3',
+  table: 'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',
   logo: 'M12 6c-2-2-5-2-10-2v15c5 0 8 0 10 2 2-2 5-2 10-2V4c-5 0-8 0-10 2v15M5 10h4m-2-2v1m-1 4c1-1 2-2 2-3m-2 1 3 3m6 1 2-6 2 6m-3-2h2',
   power: 'M12 2v10m-6-7a9 9 0 1 0 12 0', settings: 'M3 6h10m4 0h4M3 18h4m4 0h10M3 12h4m4 0h10M17 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
   swap: 'M3 8h17l-4-4M21 16H4l4 4', up: 'M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
@@ -226,7 +228,7 @@ function apply(ctx) {
   const problem = code => errors()[code] || errors().operation
   const perform = async fn => { try { await fn() } catch (error) { notify(problem(error.message), true) } }
   const tabs = () => ({ home: t('开始翻译', 'Translate'), library: t('我的文库', 'Library'), jobs: t('翻译任务', 'Tasks') })
-  const states = () => ({ stopped: t('未启动', 'Stopped'), starting: t('正在启动', 'Starting'), ready: t('服务就绪', 'Ready'), running: t('翻译中', 'Translating'), failed: t('失败', 'Failed'), done: t('已完成', 'Completed'), queued: t('等待中', 'Queued'), cancelled: t('已取消', 'Cancelled'), empty: t('未翻译', 'Untranslated') })
+  const states = () => ({ stopped: t('未启动', 'Stopped'), starting: t('正在启动', 'Starting'), ready: t('服务就绪', 'Ready'), running: t('翻译中', 'Translating'), failed: t('失败', 'Failed'), done: t('已完成', 'Completed'), queued: t('等待中', 'Queued'), cancelled: t('已取消', 'Cancelled'), translated: t('已翻译', 'Translated'), unavailable: t('译文缺失', 'PDF missing'), empty: t('未翻译', 'Untranslated') })
   const outputs = () => ({ dual: t('双语 PDF', 'Bilingual PDF'), mono: t('单语 PDF', 'Translated PDF'), glossary: t('术语表 CSV', 'Glossary CSV'), original: t('原文 PDF', 'Original PDF') })
   function Button({ icon, title, children, className = '', ...props }) {
     return <button type="button" title={title} aria-label={title} className={'pz-btn '+className} {...props}>{icon && <Icon icon={icon}/>}{children}</button>
@@ -420,7 +422,7 @@ function apply(ctx) {
       </Dialog>}
     </div>
   }
-  function FilePicker({ state: s }) {
+  function FilePicker({ state: s, matches, view }) {
     const file = useRef(null)
     const [drag, setDrag] = useState(false)
     const docs = s.docs.filter(d => s.selected.includes(d.id) && !d.trash)
@@ -452,7 +454,10 @@ function apply(ctx) {
         <Button disabled={!link.trim() || fetching} onClick={addLink}>{fetching?t('读取中…','Loading…'):t('添加文档','Add file')}</Button>
       </Dialog>}
       {docs.length > 0 && <div className="pz-selected">{docs.map(d => <div className="pz-row" key={d.id}>
-        <span className="pz-pdf">PDF</span><div className="pz-grow"><div className="pz-elide" title={d.name}>{d.name}</div><small>{size(d.size)}</small></div>
+        <span className="pz-pdf">PDF</span><div className="pz-grow"><div className="pz-elide" title={d.name}>{d.name}</div><small>{size(d.size)}</small>
+          {matches[d.id] && <div className="pz-match" role="status"><Icon icon="check" size={14}/>{t('已有相同配置的译文','Matching translation available')}
+            <button onClick={()=>view(d.id)}>{t('查看译文','View translation')}</button></div>}
+        </div>
         <Button icon="x" className="ghost" disabled={!!s.uploading} title={t('从本次移除','Remove')} onClick={() => set({ selected: s.selected.filter(id => id!==d.id) })}/></div>)}</div>}
       <small>{t('文件保存在本机文库。开始翻译后才向所选模型发送待译文本。','Files stay in your local library. Only translation sends text to the selected model.')}</small>
     </section>
@@ -593,7 +598,7 @@ function apply(ctx) {
         set({ selected: store.snapshot().selected.filter(id=>!s.selected.includes(id)), tab: 'jobs' })
       } finally { send(false) }
     })
-    return <section className="pz-settings">
+    return <><FilePicker state={s} matches={matches} view={view}/><section className="pz-settings">
       <div className="pz-row"><h3>{t('翻译设置','Translation settings')}</h3><Button className="ghost" onClick={() => set({ options: defaults, range: 'all' })}>{t('恢复默认','Reset')}</Button></div>
       <div className="pz-langs">{language('from')}<Button icon="swap" className="ghost" title={t('交换语言','Swap languages')} onClick={() => change({ from: o.to, to: o.from })}/>{language('to')}</div>
       <ModelPicker state={s} change={change}/>
@@ -608,14 +613,8 @@ function apply(ctx) {
       {o.from===o.to && <small className="pz-warn">{problem('languages')}</small>}
       {ids.length < s.selected.length && <small>{t('已在队列中的文档将跳过。','Already queued documents will be skipped.')}</small>}
       {plan?.error && <small className="pz-warn">{problem(plan.error)}</small>}
-      {!!found.length && <div className="pz-msg" role="status">
-        <strong>{t(`${found.length} 篇已有相同配置的译文`, `${found.length} matching translations`)}</strong>
-        <div className="pz-matches">{found.map(id=><div key={id} className="pz-row">
-          <span className="pz-elide">{s.docs.find(d=>d.id===id)?.name}</span>
-          <Button className="ghost" onClick={()=>view(id)}>{t('查看译文','View translation')}</Button>
-        </div>)}</div>
-        {!all && <label className="pz-check"><input type="checkbox" checked={repeat} onChange={e=>toggle(e.target.checked ? key : null)}/>{t('同时重新翻译已有译文的文档','Also retranslate matches')}</label>}
-      </div>}
+      {!!found.length && !all && <label className="pz-check"><input type="checkbox" checked={repeat} onChange={e=>toggle(e.target.checked ? key : null)}/>
+        {t(`同时重译已有译文的 ${found.length} 篇文档`, `Also retranslate ${found.length} matched documents`)}</label>}
       <button className="pz-cta" onClick={queue} disabled={!s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length}>
         <Icon icon="play"/>{checking && !plan ? t('正在检查译文…','Checking…') : all ? t('重新翻译','Translate again') : t('开始翻译','Translate')}{s.selected.length>1? ` (${targets.length})`:''}
       </button>
@@ -626,7 +625,7 @@ function apply(ctx) {
           <Button onClick={()=>ask(false)}>{t('取消','Cancel')}</Button><Button onClick={queue}>{t('确认重新翻译','Confirm retranslation')}</Button>
         </div>
       </Dialog>}
-    </section>
+    </section></>
   }
   function Cover({ id }) {
     const ref = useRef(null)
@@ -641,20 +640,43 @@ function apply(ctx) {
     }, [id])
     return <span ref={ref} className="pz-cover">{image ? <img src={'data:image/jpeg;base64,'+image} alt=""/> : <Icon icon="doc" size={24}/>}</span>
   }
-  function Cards({ state:s, items, list, picker }) {
+  // Check on entry, after closing details and when new results arrive, not on each status poll.
+  function useMissingPdfs(s, docs) {
+    const [missing, update] = useState(new Set())
+    const visible = new Set(docs.filter(d=>!d.trash).map(d=>d.id))
+    const done = s.jobs.filter(j=>j.status==='done' && visible.has(j.doc))
+    const key = JSON.stringify(done.map(j=>j.id))
+    useEffect(() => {
+      if (s.detail) return
+      let live = true
+      const check = async () => {
+        const ids = [...new Set(done.map(j=>j.doc))], unavailable = new Set()
+        for (let i=0; live && i<ids.length; i+=100) {
+          const batch = await store.call('missingPdfs',{ids:ids.slice(i,i+100)})
+          for (const id of batch) unavailable.add(id)
+        }
+        if (live) update(unavailable)
+      }
+      check().catch(()=>{ if (live) notify(t('无法检查本地译文，请重新打开文库。','Cannot check local files. Reopen the library.'),true) })
+      return ()=>{ live=false }
+    }, [key, s.detail])
+    return missing
+  }
+  function Cards({ state:s, items, list, picker, missing }) {
     const latest = new Map()
     for (const job of s.jobs) {
       if (active(job) || (job.status==='done' && !latest.has(job.doc))) latest.set(job.doc,job)
     }
     return <div className={'pz-cards'+(list?' list':'')}>{items.map(doc => {
       const job = latest.get(doc.id)
+      const status = job?.status==='done' ? (missing.has(doc.id) ? 'unavailable' : 'translated') : job?.status || 'empty'
       const checked = picker?.selected.has(doc.id)
       const disabled = picker && (picker.locked.has(doc.id) || (!checked && picker.full))
       return <button key={doc.id} className="pz-card" aria-pressed={checked} disabled={disabled}
         onClick={() => picker ? picker.toggle(doc.id) : set({detail:doc.id, resultId:null, saved:null})}>
         <Cover id={doc.id}/><span className="pz-grow"><strong title={doc.name}>{doc.name}</strong>
           <small>{size(doc.size)}{doc.pages ? ` · ${doc.pages} ${t('页','pp')}` : ''}</small>
-          {picker && s.selected.includes(doc.id) ? <small>{t('已添加','Already added')}</small> : <Badge status={job?.status || 'empty'}/>}
+          {picker && s.selected.includes(doc.id) ? <small>{t('已添加','Already added')}</small> : <Badge status={status}/>}
         </span>
         {picker ? <span className="pz-pick-mark">{checked && <Icon icon="check" size={15}/>}</span> : list && <small>{date(job?.created || doc.created)}</small>}
       </button>
@@ -664,15 +686,17 @@ function apply(ctx) {
     const last = new Map(s.docs.filter(d=>!d.trash).map(d=>[d.id,d.created]))
     for(const job of s.jobs) if (last.has(job.doc)) last.set(job.doc,Math.max(job.created,last.get(job.doc)))
     const items = s.docs.filter(d => !d.trash).sort((a,b)=>last.get(b.id)-last.get(a.id)).slice(0,3)
+    const missing = useMissingPdfs(s,items)
     return <section className="pz-recent"><div className="pz-row"><h3><Icon icon="clock"/>{t('最近文档','Recent documents')}</h3><Button className="ghost" onClick={() => set({tab:'library'})}>{t('查看全部','View all')}<Icon icon="arrow"/></Button></div>
-      {items.length ? <Cards items={items} state={s}/> : <div className="pz-empty"><span>{t('上传后，原文和翻译版本会保留在本机文库。','Your original documents and translations will appear here.')}</span><Button icon="folder" onClick={() => set({ importing: true })}>{t('导入历史译文','Import past work')}</Button></div>}
+      {items.length ? <Cards items={items} state={s} missing={missing}/> : <div className="pz-empty"><span>{t('上传后，原文和翻译版本会保留在本机文库。','Your original documents and translations will appear here.')}</span><Button icon="folder" onClick={() => set({ importing: true })}>{t('导入历史译文','Import past work')}</Button></div>}
     </section>
   }
   function LibraryView({state:s}) {
     const [filter, choose] = useState('all')
     const [query, search] = useState('')
+    const missing = useMissingPdfs(s,s.docs)
     const done = new Set(s.jobs.filter(j => j.status==='done').map(j=>j.doc))
-    const items = s.docs.filter(d => Boolean(d.trash)===(filter==='trash') && d.name.toLowerCase().includes(query.trim().toLowerCase()) && (filter==='all'||filter==='trash'||(filter==='done')===done.has(d.id)))
+    const items = s.docs.filter(d => Boolean(d.trash)===(filter==='trash') && d.name.toLowerCase().includes(query.trim().toLowerCase()) && (filter==='all'||filter==='trash'||filter===(missing.has(d.id)?'unavailable':done.has(d.id)?'done':'empty')))
     const [draft, mark] = useState([])
     const locked = new Set([...s.selected, ...s.jobs.filter(active).map(j=>j.doc)])
     const room = Math.max(0, 100-s.selected.length)
@@ -685,7 +709,7 @@ function apply(ctx) {
     const picker = s.picking ? {selected, locked, full:added.length>=room,
       toggle:id=>mark(selected.has(id) ? added.filter(item=>item!==id) : [...added,id])} : null
     const finish = commit => set({tab:'home', picking:false, selected:commit ? [...s.selected,...added] : s.selected})
-    const filters = {all:t('全部文档','All files'),done:t('已有译文','Translated'),empty:t('未翻译','Untranslated')}
+    const filters = {all:t('全部文档','All files'),done:t('已翻译','Translated'),unavailable:t('译文缺失','PDF missing'),empty:t('未翻译','Untranslated')}
     if (!picker) filters.trash = t('回收站','Trash')
     return <section className="pz-library">
       {picker && <div className="pz-row pz-wrap pz-msg">
@@ -699,10 +723,10 @@ function apply(ctx) {
         <Button icon={s.list?'grid':'list'} title={t('切换视图','Switch view')} onClick={() => set({list:!s.list})}/>
         {!picker && <Button icon="folder" onClick={() => set({ importing:true })}>{t('导入历史译文','Import past work')}</Button>}
       </div>
-      {items.length ? <Cards items={items} state={s} list={s.list} picker={picker}/> : <div className="pz-empty">{t('没有符合条件的文档','No matching documents')}<Button onClick={()=>set({tab:'home',picking:false})}>{t('去上传','Upload PDF')}</Button></div>}
+      {items.length ? <Cards items={items} state={s} missing={missing} list={s.list} picker={picker}/> : <div className="pz-empty">{t('没有符合条件的文档','No matching documents')}<Button onClick={()=>set({tab:'home',picking:false})}>{t('去上传','Upload PDF')}</Button></div>}
     </section>
   }
-  function Export({ id, job, kind }) {
+  function Export({ id, job, kind, file }) {
     const [busy, working] = useState(false)
     const save = () => perform(async () => {
       working(true)
@@ -711,6 +735,10 @@ function apply(ctx) {
         set({ notice: null, saved: typeof result === 'string' ? { path: result } : result })
       } finally { working(false) }
     })
+    if (file) return <Button className={'pz-file '+kind} disabled={busy} onClick={save}>
+      <Icon icon={{original:'doc',mono:'logo',dual:'dual',glossary:'table'}[kind]} size={20}/>
+      {outputs()[kind]}<Icon icon="down"/>
+    </Button>
     return <Button icon="down" disabled={busy} onClick={save}>{outputs()[kind]}</Button>
   }
   function stageLabel(stage) {
@@ -731,7 +759,8 @@ function apply(ctx) {
     return <article className="pz-task">
       <div className="pz-row"><div className="pz-grow">
         {detail ? <strong>{date(job.created)}</strong> : <button className="pz-elide pz-title-link" title={doc.name} onClick={() => set({detail:doc.id, resultId:job.status==='done' ? job.id : null})}>{doc.name}</button>}
-        <small>{!detail && date(job.created)+' · '}{job.legacy ? `${t('历史导入','Imported')} · ${o.to}`:`${o.from} → ${o.to} · ${o.provider || 'openai-codex'} / ${o.modelName || o.model} · ${t('并发','Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1} · ${o.pages ? t(`第 ${o.pages} 页`,`p. ${o.pages}`) : t('全文','All')}`}
+        <small title={`${o.provider || 'openai-codex'} · ${t('并发','Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1}`}>
+          {!detail && date(job.created)+' · '}{o.from} → {o.to} · {o.modelName || o.model} · {o.pages ? t(`第 ${o.pages} 页`,`p. ${o.pages}`) : t('全文','All')}
           {job.started && job.finished ? ` · ${seconds}s`:''}{job.tokens != null ? ` · ${job.tokens.toLocaleString()} tokens`:''}</small>
       </div><Badge status={job.status}/>
         {active(job) && <Button onClick={()=>act('cancel')}>{t('取消','Cancel')}</Button>}
@@ -823,16 +852,16 @@ function apply(ctx) {
     return <Dialog title={doc.name} close={close}>
       {doc.trash ? <div className="pz-row"><Button onClick={()=>editDoc('restore')}>{t('恢复文档','Restore')}</Button><Button className="danger" onClick={()=>deleting?editDoc('delete'):confirm(true)}>{deleting?t('确认永久删除所有版本？','Confirm permanent deletion?'):t('彻底删除','Delete forever')}</Button></div> : <>
         <small>{size(doc.size)}{doc.pages ? ` · ${doc.pages} ${t('页','pp')}` : ''}</small>
-        <section className="pz-files"><strong>{t('原文','Original')}</strong><Export id={doc.id} kind="original"/></section>
+        <section className="pz-files"><strong>{t('原文','Original')}</strong><Export file id={doc.id} kind="original"/></section>
         {missing && <small className="pz-warn">{t('未找到可用的译文 PDF，原文仍保留。','No usable translated PDF found. The original is retained.')}</small>}
         {files===false && <small className="pz-warn">{problem('operation')}</small>}
         {results.length>1 && <label className="pz-row">{t('译文版本','Version')}<select className="pz-grow" value={selected.id} onChange={e=>choose(e.target.value)}>
           {results.map((j,i)=><option key={j.id} value={j.id}>{results.length-i} · {versionLabel(j)}</option>)}
         </select></label>}
         {!!translations.length && <section className="pz-files"><strong>{t('译文','Translations')}</strong>
-          {translations.map(kind=><Export key={kind} id={doc.id} job={selected.id} kind={kind}/>)}</section>}
+          {translations.map(kind=><Export file key={kind} id={doc.id} job={selected.id} kind={kind}/>)}</section>}
         {selected?.outputs.includes('glossary') && <section className="pz-files"><strong>{t('术语表','Glossary')}</strong>
-          <Export id={doc.id} job={selected.id} kind="glossary"/></section>}
+          <Export file id={doc.id} job={selected.id} kind="glossary"/></section>}
         <div className="pz-row pz-wrap pz-file-actions">
           <Button icon="folder" onClick={()=>perform(()=>store.call('folder',{id:doc.id}))}>{t('打开文件夹','Open folder')}</Button>
           <div className="pz-inline"><Button onClick={()=>editing(!edit)}>{t('重命名','Rename')}</Button>
@@ -895,7 +924,7 @@ function apply(ctx) {
         </nav>
         {!s.engine?.ready || (s.status === 'starting' && s.assets) ? <EngineSetup state={s}/> : s.error && <div className="pz-msg pz-warn">{problem(s.error)}</div>}
         {s.saved && !doc && <Saved {...s.saved}/>}
-        {s.tab === 'home' && <><div className="pz-columns"><FilePicker state={s}/><Settings state={s}/></div><Recent state={s}/></>}
+        {s.tab === 'home' && <><div className="pz-columns"><Settings state={s}/></div><Recent state={s}/></>}
         {s.tab === 'library' && <LibraryView state={s}/>}
         {s.tab === 'jobs' && <Tasks state={s}/>}
         {doc && <Detail key={doc.id} doc={doc} state={s}/>}
