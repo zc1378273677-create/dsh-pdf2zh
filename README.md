@@ -1,6 +1,6 @@
 # dsh-pdf2zh · PDF 翻译
 
-简体中文 · [English](README.en.md) · [本次更新](#v060-更新内容) · [交给 Agent 安装](#把这段话复制给你的-agent) · [手动安装](#手动安装) · [界面预览](#界面预览) · [发布记录](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
+简体中文 · [English](README.en.md) · [本次更新](#v060-更新内容) · [交给 Agent 安装](#交给-agent-安装) · [手动安装](#手动安装) · [界面预览](#界面预览) · [发布记录](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
 
 把 PDF 拖进 DeepSeek Harness（DSH）侧栏，选择模型和页码，即可导出**双语对照 PDF、单语 PDF 和 CSV 术语表**。原文和历次译文保存在本机文库。排版与翻译由 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) 提供。
 
@@ -31,24 +31,30 @@
 
 从 v0.5.1 升级可沿用本机文库和兼容引擎，无需清空缓存。升级后请从系统托盘完全退出并重启 DSH。
 
-## 把这段话复制给你的 Agent
+## 交给 Agent 安装
 
-点击代码块右上角的复制按钮，把整段发给能操作你电脑的 Agent。只想自己安装？直接看[手动安装](#手动安装)。
+点击右上角的复制按钮，发给能操作本机的 Agent。也可以[手动安装](#手动安装)。
 
 ```text
-请帮我在本机 DeepSeek Harness（DSH）安装并验证「PDF 翻译」插件和翻译引擎。
-只从以下仓库的 Releases 获取插件：
-https://github.com/zc1378273677-create/dsh-pdf2zh
+请为本机 DSH 安装并自检「PDF 翻译」。
+仅用以下 GitHub 仓库的正式版 v0.6.0：
+zc1378273677-create/dsh-pdf2zh
 
-1. 确认操作系统和当前 DSH 配置（desktop 或 web）。不确定就先问我，不要覆盖同名插件。
-2. Windows x64 和 Linux 都使用正式版 v0.6.0。其他系统请先停止并告诉我。
-   不要降级已安装的版本。
-3. 下载对应版本的 .tgz，用同一发行页的 SHA256SUMS 校验后安装并启用。不要关闭证书验证。
-4. 检查 Python。安装引擎无需 Git。Windows 优先用 DSH 自带的 Python，不修改注册表。
-   如需安装系统软件或重启 DSH，先问我。复用可用的引擎，否则在「PDF 翻译」中安装。
-   保留宿主配置的源，否则用「自动选择」。下载失败时问我是否切换华为云或清华大学。
-5. 检查侧栏入口和引擎状态，告诉我哪些已验证、哪些还需要我点击。
-   不要打开我的 PDF、调用模型或输出密钥。报错时隐藏用户名、路径和账号信息。
+1. 仅支持 Windows x64 和 Linux。
+   确认 DSH 配置（desktop 或 web）。
+   不确定先问我，勿降级或覆盖同名插件。
+2. 从 GitHub Releases 下载该版本的 .tgz，
+   用同页 SHA256SUMS 校验后安装并启用。
+   保持证书验证开启，保留现有文库。
+3. 复用可用引擎，否则在插件内安装。
+   需 Python 3.10–3.13，无需 Git。
+   Windows 优先用 DSH 的 Python，勿改注册表。
+   沿用宿主源，否则选「自动选择」。
+   换源、安装系统软件或重启 DSH 前先问我。
+4. 检查侧栏，运行「服务设置 → 引擎自检」。
+   说明验证结果、未验证项和我需做的操作。
+   不读我的 PDF，不调用模型，不输出密钥。
+   报错时隐藏用户名、路径和账号信息。
 ```
 
 ## 手动安装

@@ -1,6 +1,6 @@
 # dsh-pdf2zh · Translate PDF
 
-[简体中文](README.md) · English · [What’s new](#v060-highlights) · [Agent setup](#copy-this-to-your-agent) · [Manual setup](#manual-setup) · [Screenshots](#screenshots) · [Releases](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
+[简体中文](README.md) · English · [What’s new](#v060-highlights) · [Agent setup](#agent-setup) · [Manual setup](#manual-setup) · [Screenshots](#screenshots) · [Releases](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
@@ -31,27 +31,36 @@ Sample data. Click any image to enlarge it. See also [Service settings: download
 
 Upgrading from v0.5.1? Keep your local library, compatible engine and cached assets. After updating, quit DSH completely from the system tray and restart it.
 
-## Copy this to your Agent
+## Agent setup
 
-Use the copy button on the code block and paste it into an agent with access to your computer. Prefer to do it yourself? See [manual setup](#manual-setup).
+Copy the block below to an agent with access to this computer, or use [manual setup](#manual-setup).
 
 ```text
-Help me install and verify the Translate PDF plugin and engine in DeepSeek Harness (DSH).
-Use only the releases from:
-https://github.com/zc1378273677-create/dsh-pdf2zh
+Install and check Translate PDF in DSH.
+Use only stable v0.6.0 from this GitHub repo:
+zc1378273677-create/dsh-pdf2zh
 
-1. Identify my OS and active DSH profile (desktop or web). Ask if unsure.
-   Do not downgrade or overwrite a different plugin with the same name.
-2. Use stable v0.6.0 on Linux or Windows x64. Stop and let me know on other platforms.
-3. Verify the .tgz against SHA256SUMS from the same release, then install and enable it.
-   Keep TLS verification enabled.
-4. Check Python. Git is not needed to install the engine.
-   On Windows try DSH's Python first. Do not edit the registry.
-   Ask before installing system software or restarting DSH. Reuse a working engine or
-   install it from the Translate PDF panel.
-   Keep a configured host index, otherwise use Automatic. Ask before changing mirrors.
-5. Check the sidebar and engine status. Report what you verified and any steps I must do.
-   Do not open my PDFs, call a model or print secrets. Redact names, paths and accounts.
+1. Only proceed on Windows x64 or Linux.
+   Confirm the DSH profile (desktop or web).
+   Ask if unsure. Do not downgrade or
+   overwrite another plugin of the same name.
+2. Download the release .tgz. Check it against
+   SHA256SUMS from the same release before
+   installing and enabling it. Keep TLS checks
+   on and preserve my local library.
+3. Reuse a working engine or install it in
+   the panel. Python 3.10–3.13; no Git needed.
+   On Windows try DSH’s Python first.
+   Do not edit the registry. Keep the host
+   index if set; otherwise use Automatic.
+   Ask before changing mirrors, installing
+   system software or restarting DSH.
+4. Check the sidebar and run the engine
+   self-check in Service settings. Report
+   results, unchecked steps and any actions
+   I need to take. Do not open my PDFs, call
+   models or print keys. Redact user names,
+   paths and account details from errors.
 ```
 
 ## Manual setup
