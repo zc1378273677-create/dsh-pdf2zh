@@ -4,7 +4,7 @@
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
-**Windows x64 / Linux** · [Stable v0.5.1](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.1)
+**Windows x64 / Linux** · [Pre-release v0.6.0-rc.1](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.6.0-rc.1)
 
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
@@ -21,7 +21,7 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 
 1. Identify my OS and active DSH profile (desktop or web). Ask if unsure.
    Do not downgrade or overwrite a different plugin with the same name.
-2. Use stable v0.5.1 on Linux or Windows x64. Stop and let me know on other platforms.
+2. Use pre-release v0.6.0-rc.1 on Linux or Windows x64. Stop and let me know on other platforms.
 3. Verify the .tgz against SHA256SUMS from the same release, then install and enable it.
    Keep TLS verification enabled.
 4. Check Python. Git is not needed to install the engine.
@@ -39,22 +39,22 @@ All screenshots use sample data. Click an image to enlarge it.
 
 | Library · Search and filter | Tasks · Track progress and export |
 | :---: | :---: |
-| [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Queue, progress and completed jobs](screenshots/queue.png)](screenshots/tasks.png) |
+| [![Sample documents and translation status](screenshots/library.png)](screenshots/library.png) | [![Grouped tasks with collapsed history](screenshots/tasks.png)](screenshots/tasks.png) |
 
-**Stable v0.5.1** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
+**Pre-release v0.6.0-rc.1** bundles the adapted engine without requiring Git. It lets you choose the package index and export folder. Exporting an identical file again shows its existing location instead of making another copy.
 
 | Service settings · Index and export folder | Document details · Versions and glossaries |
 | :---: | :---: |
-| [![Automatic mirror selection and sample export folder](screenshots/setup-rc.png)](screenshots/setup-rc.png) | [![Two translation versions and an existing file notice](screenshots/export-rc.png)](screenshots/export-rc.png) |
+| [![Automatic mirror selection and sample export folder](screenshots/setup-rc.png)](screenshots/setup-rc.png) | [![Original, translations and glossary exports](screenshots/export-rc.png)](screenshots/export-rc.png) |
 
 ## Manual setup
 
 In DSH Desktop, open **Plugins → Add plugin**, paste the URL below, then install and enable the plugin. After upgrading, quit DSH from the system tray and restart it.
 
-**Windows x64 / Linux · Stable v0.5.1**
+**Windows x64 / Linux · Pre-release v0.6.0-rc.1**
 
 ```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-pdf2zh-0.5.1.tgz
+https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.6.0-rc.1/dsh-pdf2zh-0.6.0-rc.1.tgz
 ```
 
 1. **Check prerequisites.** Use a local DSH host with `node:sqlite`, panel support and a configured text model. Allow at least 3 GB of free space. The engine requires Python 3.10–3.13 (3.12 recommended) with `venv` and `ensurepip`.
@@ -65,7 +65,7 @@ https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-p
 
 > **Installation tips:** Use this repository's `.tgz`, not GitHub's source archive. If DSH reports a certificate error while adding the plugin, download and verify the `.tgz` in a browser, then add it by local path. Keep TLS verification enabled. A different project offers a `pdf2zh` tool under the same package name. Use separate profiles if you need both.
 
-### Windows x64 / Linux v0.5.1 · Installation details
+### Windows x64 / Linux v0.6.0-rc.1 · Installation details
 
 [Find the install button](screenshots/install.png)
 
@@ -80,10 +80,10 @@ The installer checks the bundled engine wheel’s SHA-256, downloads third-party
 For `dsh web` only, you can instead install from the command line and restart the web host. Desktop uses a separate profile.
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-pdf2zh-0.5.1.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.6.0-rc.1/dsh-pdf2zh-0.6.0-rc.1.tgz
 ```
 
-If the banner is missing after upgrading to v0.5.1, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
+If the banner is missing after upgrading to v0.6.0-rc.1, quit DSH completely from the system tray and reopen the panel. Open **Service settings → Check again** to refresh the engine status. No installation prompt appears if the engine is already available.
 
 If setup fails, check the Python runtime, Python venv support, PyPI connectivity, and available disk space. Dependencies must have wheels for your platform. The installer ignores user pip configuration and does not modify system Python.
 
@@ -92,6 +92,9 @@ If setup fails, check the Python runtime, Python venv support, PyPI connectivity
 ## Usage and data
 
 - Drag in PDFs up to 100 MB each, select files from your library, or import a direct HTTPS PDF link. Link imports contact the specified server from the client without credentials or redirects.
+- **Translate**: select up to 100 documents per batch. When the document, provider, model, languages, pages and layout options match and all requested files exist, review the existing translation. Mixed batches skip matches by default. Concurrency and QPS do not affect matching. Retranslation requires confirmation and may consume additional quota.
+- **Library**: export originals, translations and glossaries separately. The latest equivalent result is shown without deleting older files. “PDF missing” means no usable translation PDF was found.
+- **Tasks**: search or filter by status. History is grouped by document. Translate again opens settings first. Clearing issues removes only failed or cancelled records, never translated files.
 - Choose a model, page ranges (e.g. `1-3,5`) and outputs. Jobs run sequentially. Advanced options control concurrency and request rate within a job. Interrupted jobs are never billed again automatically; retry them manually.
 - **Service settings → Check engine** starts a separate Python process to load the translation modules (30-second limit). Unlike **Check again**, this tests more than file presence. It does not warm up assets or test model connectivity, layout or exports.
 - **Repair engine**: if a managed engine fails to start Python or import modules, stop translation and quit the legacy WebUI. After a failed check, select **Repair engine → Back up and reinstall**. Allow at least 3 GB. The installer preserves the old `.venv` and `.ready` under `.backup-*` in the engine directory. Retry interrupted installs, or fully quit DSH, move the replacement environment and marker aside and move both backed-up items back to their original paths. Backups are not automatically deleted.
