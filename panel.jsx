@@ -141,7 +141,7 @@ function createStore(ctx, t) {
     await sync()
     set({ uploading: null })
     if (failed) notify(t(`${failed} 个文件导入失败，请选择 100 MB 以内的 PDF`, `${failed} failed. Select a PDF up to 100 MB.`), true)
-    else if (duplicate) notify(t(`已复用 ${duplicate} 篇重复文档`, `Reused ${duplicate} existing documents`))
+    else if (duplicate) notify(t(`已复用文库中的 ${duplicate} 份原文`, `Reused ${duplicate} original files from the library`))
   }
   async function loadModels() {
     if (state.loadingModels) return
@@ -422,7 +422,7 @@ function apply(ctx) {
       </Dialog>}
     </div>
   }
-  function FilePicker({ state: s, matches, view }) {
+  function FilePicker({ state: s, matches, view, busy }) {
     const file = useRef(null)
     const [drag, setDrag] = useState(false)
     const docs = s.docs.filter(d => s.selected.includes(d.id) && !d.trash)
@@ -455,6 +455,7 @@ function apply(ctx) {
       </Dialog>}
       {docs.length > 0 && <div className="pz-selected">{docs.map(d => <div className="pz-row" key={d.id}>
         <span className="pz-pdf">PDF</span><div className="pz-grow"><div className="pz-elide" title={d.name}>{d.name}</div><small>{size(d.size)}</small>
+          {busy.has(d.id) && <small>{states()[busy.get(d.id).status]} · {route(busy.get(d.id).options)}</small>}
           {matches[d.id] && <div className="pz-match" role="status"><Icon icon="check" size={14}/>{t('已有相同配置的译文','Matching translation available')}
             <button onClick={()=>view(d.id)}>{t('查看译文','View translation')}</button></div>}
         </div>
@@ -553,6 +554,7 @@ function apply(ctx) {
       </div>
     </div>
   }
+  const route = o => `${o.modelName || o.model} · ${o.provider || 'openai-codex'}`
   function Settings({ state: s }) {
     const o = { ...s.defaultRates, ...s.options }
     const change = fields => set({ options: { ...s.options, ...fields } })
@@ -564,17 +566,24 @@ function apply(ctx) {
     const language = key => <select aria-label={key === 'from'?t('源语言','Source language'):t('目标语言','Target language')} value={o[key]} onChange={e => change({ [key]: e.target.value })}>{Object.keys(languages).map(code => <option key={code} value={code}>{languages[code]}</option>)}</select>
     const [preview, update] = useState(null)
     const [include, toggle] = useState(null)
-    const ids = s.selected.filter(id => !s.jobs.some(j => j.doc === id && active(j)))
+    // Check history even for busy documents, but never enqueue them twice.
+    const busy = new Map(s.jobs.filter(active).map(j => [j.doc, j]))
+    const ids = s.selected.filter(id => !busy.has(id))
+    const queued = s.selected.length - ids.length
+    const allBusy = queued > 0 && !ids.length
     const options = { ...o, model: model?.id }
-    const key = JSON.stringify([ids, options, s.revision, s.range])
-    const checking = ids.length > 0 && hasModel && (o.mono || o.dual) && o.from !== o.to && !s.uploading
+    const key = JSON.stringify([s.selected, ids, options, s.revision, s.range])
+    const checking = s.selected.length > 0 && hasModel && (o.mono || o.dual) && o.from !== o.to && !s.uploading
     useEffect(() => {
       ask(false); toggle(null); update(null)
       if (!checking) return
       let live = true
       const timer = setTimeout(async () => {
         try {
-          const matches = await store.call('plan', { ids, options })
+          const matches = {}
+          for (let i=0; live && i<s.selected.length; i+=100) {
+            Object.assign(matches, await store.call('plan', { ids:s.selected.slice(i,i+100), options }))
+          }
           if (live) update({key, matches})
         } catch (error) { if (live) update({key, error:error.message}) }
       }, 180)
@@ -588,17 +597,17 @@ function apply(ctx) {
     const targets = ids.filter(id => repeat || !matches[id])
     const view = id => { ask(false); set({detail:id, resultId:matches[id], saved:null}) }
     const queue = () => perform(async () => {
-      if (!plan?.matches || sending) return
+      if (!plan?.matches || sending || !targets.length || targets.length > 100) return
       if (s.range === 'custom' && !o.pages) throw Error('pages')
       if (repeat && confirm !== key) return ask(key)
       ask(false); send(true)
       try {
-        const result = await run('enqueue', { ids:targets, options, confirmed:repeat ? matches : undefined })
+        const result = await run('enqueue', { ids:targets, options, confirmed:repeat ? Object.fromEntries(found.map(id => [id, matches[id]])) : undefined })
         if (result?.skipped) return notify(problem('existing'))
         set({ selected: store.snapshot().selected.filter(id=>!s.selected.includes(id)), tab: 'jobs' })
       } finally { send(false) }
     })
-    return <><FilePicker state={s} matches={matches} view={view}/><section className="pz-settings">
+    return <><FilePicker state={s} busy={busy} matches={matches} view={view}/><section className="pz-settings">
       <div className="pz-row"><h3>{t('翻译设置','Translation settings')}</h3><Button className="ghost" onClick={() => set({ options: defaults, range: 'all' })}>{t('恢复默认','Reset')}</Button></div>
       <div className="pz-langs">{language('from')}<Button icon="swap" className="ghost" title={t('交换语言','Swap languages')} onClick={() => change({ from: o.to, to: o.from })}/>{language('to')}</div>
       <ModelPicker state={s} change={change}/>
@@ -611,12 +620,13 @@ function apply(ctx) {
         <div className="pz-options">{checked('tables', t('翻译表格','Translate tables'))}{checked('alternating', t('交替双语页','Alternating pages'))}{checked('ocr', t('扫描件兼容','Scan compatibility'))}{checked('ignoreCache', t('忽略翻译缓存','Ignore cache'))}</div></details>
       {!(o.mono || o.dual) && <small className="pz-warn">{problem('format')}</small>}
       {o.from===o.to && <small className="pz-warn">{problem('languages')}</small>}
-      {ids.length < s.selected.length && <small>{t('已在队列中的文档将跳过。','Already queued documents will be skipped.')}</small>}
+      {!!queued && <small>{t(`${queued} 篇已排队或正在翻译，不会重复提交。`, `${queued} queued or running; these won't be submitted again.`)}</small>}
+      {targets.length > 100 && <small className="pz-warn">{t('每批最多提交 100 篇。','Submit up to 100 documents per batch.')}</small>}
       {plan?.error && <small className="pz-warn">{problem(plan.error)}</small>}
       {!!found.length && !all && <label className="pz-check"><input type="checkbox" checked={repeat} onChange={e=>toggle(e.target.checked ? key : null)}/>
         {t(`同时重译已有译文的 ${found.length} 篇文档`, `Also retranslate ${found.length} matched documents`)}</label>}
-      <button className="pz-cta" onClick={queue} disabled={!s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length}>
-        <Icon icon="play"/>{checking && !plan ? t('正在检查译文…','Checking…') : all ? t('重新翻译','Translate again') : t('开始翻译','Translate')}{s.selected.length>1? ` (${targets.length})`:''}
+      <button className="pz-cta" onClick={queue} disabled={!s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length || targets.length > 100}>
+        <Icon icon={allBusy?'clock':'play'}/>{allBusy ? t('已全部加入队列','All already queued') : checking && !plan ? t('正在检查译文…','Checking…') : all ? t('重新翻译','Translate again') : t('开始翻译','Translate')}{!allBusy && s.selected.length>1 && plan?.matches ? ` (${targets.length})`:''}
       </button>
       {confirm===key && <Dialog title={t('已有相同配置的译文','Matching translations found')} close={() => ask(false)}>
         <p>{t(`重新翻译 ${found.length} 篇文档会再次消耗模型额度。成功后优先显示新译文，原文件保留。`, `Retranslating ${found.length} documents uses additional quota. New results become primary only on success. Existing files are kept.`)}</p>
@@ -760,7 +770,7 @@ function apply(ctx) {
       <div className="pz-row"><div className="pz-grow">
         {detail ? <strong>{date(job.created)}</strong> : <button className="pz-elide pz-title-link" title={doc.name} onClick={() => set({detail:doc.id, resultId:job.status==='done' ? job.id : null})}>{doc.name}</button>}
         <small title={`${o.provider || 'openai-codex'} · ${t('并发','Concurrency')} ${o.concurrency || 1} · QPS ${o.qps || 1}`}>
-          {!detail && date(job.created)+' · '}{o.from} → {o.to} · {o.modelName || o.model} · {o.pages ? t(`第 ${o.pages} 页`,`p. ${o.pages}`) : t('全文','All')}
+          {!detail && date(job.created)+' · '}{o.from} → {o.to} · {route(o)} · {o.pages ? t(`第 ${o.pages} 页`,`p. ${o.pages}`) : t('全文','All')}
           {job.started && job.finished ? ` · ${seconds}s`:''}{job.tokens != null ? ` · ${job.tokens.toLocaleString()} tokens`:''}</small>
       </div><Badge status={job.status}/>
         {active(job) && <Button onClick={()=>act('cancel')}>{t('取消','Cancel')}</Button>}

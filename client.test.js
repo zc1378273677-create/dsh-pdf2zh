@@ -21,6 +21,7 @@ async function mount(t, loopback = true, status = {}, responses = {}) {
     return result
   }
   const react = {
+    useRef: current => ({current}),
     useState(value) {
       const i = cursor++
       if (initial) values[i] = value
@@ -330,4 +331,32 @@ test('library availability labels and missing filter agree after a failed rerun'
   assert.deepEqual(labels,['已翻译','译文缺失','未翻译'])
   findElement(tree,'select').props.onChange({target:{value:'unavailable'}})
   assert.deepEqual(Array.from(findElement(renderChild(child),'Cards').props.items,d=>d.id),['two'])
+})
+
+for (const mixed of [false,true]) test(`busy documents retain matching history, ${mixed?'only new files submit':'no resubmission'}`, async t => {
+  const selected = mixed ? ['one','two','new'] : ['one','two']
+  const jobs = ['queued','running'].map((status,i)=>({doc:selected[i],status,options:{provider:'other',model:'test'}}))
+  const { slots, renderChild, requests } = await mount(t,true,{
+    selected, jobs, docs:selected.map(id=>({id,name:id+'.pdf',size:1024})), engine:{ready:true},
+    options:{from:'en',to:'zh-CN',provider:'sample',model:'auto',pages:'',mono:true},
+  },{plan:{one:'prior'}})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const child=findElement(panel(),'Settings')
+  renderChild(child,true); await new Promise(resolve=>setTimeout(resolve,220))
+  assert.deepEqual(requests.find(r=>r.action==='plan').ids,selected)
+  const tree=renderChild(child), picker=findElement(tree,'FilePicker')
+  const files=renderChild(picker,true)
+  assert(elements(files,'small').some(e=>e.children.includes('test · other')))
+  const view=elements(files,'button').find(b=>b.children.includes('查看译文'))
+  assert(view)
+  const submit=elements(tree,'button').find(b=>b.props.className==='pz-cta')
+  assert.equal(submit.props.disabled,!mixed)
+  if (!mixed) {
+    assert(submit.children.includes('已全部加入队列'))
+    view.props.onClick()
+    assert.equal(findElement(panel(),'Settings').props.state.resultId,'prior')
+  }
+  await submit.props.onClick()
+  assert.deepEqual(requests.filter(r=>r.action==='enqueue').map(r=>r.ids),mixed?[['new']]:[])
 })

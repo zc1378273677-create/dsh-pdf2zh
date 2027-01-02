@@ -167,7 +167,7 @@ function createStore(ctx, t) {
         if (failed)
             notify(t(`${failed} 个文件导入失败，请选择 100 MB 以内的 PDF`, `${failed} failed. Select a PDF up to 100 MB.`), true);
         else if (duplicate)
-            notify(t(`已复用 ${duplicate} 篇重复文档`, `Reused ${duplicate} existing documents`));
+            notify(t(`已复用文库中的 ${duplicate} 份原文`, `Reused ${duplicate} original files from the library`));
     }
     async function loadModels() {
         if (state.loadingModels)
@@ -483,7 +483,7 @@ function apply(ctx) {
                 React.createElement("p", null, t('查看文库、上传或导出不需要启动翻译服务。点击翻译后自动启动，首次使用可能需要下载模型。', 'The worker starts on demand. Browsing, uploading and exporting work offline. First launch may download assets.')),
                 React.createElement(Button, { icon: "external", disabled: s.opening, onClick: () => perform(async () => { await store.legacy(); toggle(false); }) }, s.opening ? t('正在启动…', 'Opening…') : t('用默认浏览器打开旧版 WebUI', 'Open legacy WebUI in default browser'))));
     }
-    function FilePicker({ state: s, matches, view }) {
+    function FilePicker({ state: s, matches, view, busy }) {
         const file = useRef(null);
         const [drag, setDrag] = useState(false);
         const docs = s.docs.filter(d => s.selected.includes(d.id) && !d.trash);
@@ -529,6 +529,10 @@ function apply(ctx) {
                 React.createElement("div", { className: "pz-grow" },
                     React.createElement("div", { className: "pz-elide", title: d.name }, d.name),
                     React.createElement("small", null, size(d.size)),
+                    busy.has(d.id) && React.createElement("small", null,
+                        states()[busy.get(d.id).status],
+                        " \u00B7 ",
+                        route(busy.get(d.id).options)),
                     matches[d.id] && React.createElement("div", { className: "pz-match", role: "status" },
                         React.createElement(Icon, { icon: "check", size: 14 }),
                         t('已有相同配置的译文', 'Matching translation available'),
@@ -649,6 +653,7 @@ function apply(ctx) {
                     defaults.qps || follow),
                 React.createElement(Button, { disabled: !changed || saving, onClick: persist }, t('设为默认', 'Set as default'))));
     }
+    const route = o => `${o.modelName || o.model} · ${o.provider || 'openai-codex'}`;
     function Settings({ state: s }) {
         const o = { ...s.defaultRates, ...s.options };
         const change = fields => set({ options: { ...s.options, ...fields } });
@@ -662,10 +667,14 @@ function apply(ctx) {
         const language = key => React.createElement("select", { "aria-label": key === 'from' ? t('源语言', 'Source language') : t('目标语言', 'Target language'), value: o[key], onChange: e => change({ [key]: e.target.value }) }, Object.keys(languages).map(code => React.createElement("option", { key: code, value: code }, languages[code])));
         const [preview, update] = useState(null);
         const [include, toggle] = useState(null);
-        const ids = s.selected.filter(id => !s.jobs.some(j => j.doc === id && active(j)));
+        // Check history even for busy documents, but never enqueue them twice.
+        const busy = new Map(s.jobs.filter(active).map(j => [j.doc, j]));
+        const ids = s.selected.filter(id => !busy.has(id));
+        const queued = s.selected.length - ids.length;
+        const allBusy = queued > 0 && !ids.length;
         const options = { ...o, model: model?.id };
-        const key = JSON.stringify([ids, options, s.revision, s.range]);
-        const checking = ids.length > 0 && hasModel && (o.mono || o.dual) && o.from !== o.to && !s.uploading;
+        const key = JSON.stringify([s.selected, ids, options, s.revision, s.range]);
+        const checking = s.selected.length > 0 && hasModel && (o.mono || o.dual) && o.from !== o.to && !s.uploading;
         useEffect(() => {
             ask(false);
             toggle(null);
@@ -675,7 +684,10 @@ function apply(ctx) {
             let live = true;
             const timer = setTimeout(async () => {
                 try {
-                    const matches = await store.call('plan', { ids, options });
+                    const matches = {};
+                    for (let i = 0; live && i < s.selected.length; i += 100) {
+                        Object.assign(matches, await store.call('plan', { ids: s.selected.slice(i, i + 100), options }));
+                    }
                     if (live)
                         update({ key, matches });
                 }
@@ -694,7 +706,7 @@ function apply(ctx) {
         const targets = ids.filter(id => repeat || !matches[id]);
         const view = id => { ask(false); set({ detail: id, resultId: matches[id], saved: null }); };
         const queue = () => perform(async () => {
-            if (!plan?.matches || sending)
+            if (!plan?.matches || sending || !targets.length || targets.length > 100)
                 return;
             if (s.range === 'custom' && !o.pages)
                 throw Error('pages');
@@ -703,7 +715,7 @@ function apply(ctx) {
             ask(false);
             send(true);
             try {
-                const result = await run('enqueue', { ids: targets, options, confirmed: repeat ? matches : undefined });
+                const result = await run('enqueue', { ids: targets, options, confirmed: repeat ? Object.fromEntries(found.map(id => [id, matches[id]])) : undefined });
                 if (result?.skipped)
                     return notify(problem('existing'));
                 set({ selected: store.snapshot().selected.filter(id => !s.selected.includes(id)), tab: 'jobs' });
@@ -713,7 +725,7 @@ function apply(ctx) {
             }
         });
         return React.createElement(React.Fragment, null,
-            React.createElement(FilePicker, { state: s, matches: matches, view: view }),
+            React.createElement(FilePicker, { state: s, busy: busy, matches: matches, view: view }),
             React.createElement("section", { className: "pz-settings" },
                 React.createElement("div", { className: "pz-row" },
                     React.createElement("h3", null, t('翻译设置', 'Translation settings')),
@@ -744,15 +756,16 @@ function apply(ctx) {
                         checked('ignoreCache', t('忽略翻译缓存', 'Ignore cache')))),
                 !(o.mono || o.dual) && React.createElement("small", { className: "pz-warn" }, problem('format')),
                 o.from === o.to && React.createElement("small", { className: "pz-warn" }, problem('languages')),
-                ids.length < s.selected.length && React.createElement("small", null, t('已在队列中的文档将跳过。', 'Already queued documents will be skipped.')),
+                !!queued && React.createElement("small", null, t(`${queued} 篇已排队或正在翻译，不会重复提交。`, `${queued} queued or running; these won't be submitted again.`)),
+                targets.length > 100 && React.createElement("small", { className: "pz-warn" }, t('每批最多提交 100 篇。', 'Submit up to 100 documents per batch.')),
                 plan?.error && React.createElement("small", { className: "pz-warn" }, problem(plan.error)),
                 !!found.length && !all && React.createElement("label", { className: "pz-check" },
                     React.createElement("input", { type: "checkbox", checked: repeat, onChange: e => toggle(e.target.checked ? key : null) }),
                     t(`同时重译已有译文的 ${found.length} 篇文档`, `Also retranslate ${found.length} matched documents`)),
-                React.createElement("button", { className: "pz-cta", onClick: queue, disabled: !s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length },
-                    React.createElement(Icon, { icon: "play" }),
-                    checking && !plan ? t('正在检查译文…', 'Checking…') : all ? t('重新翻译', 'Translate again') : t('开始翻译', 'Translate'),
-                    s.selected.length > 1 ? ` (${targets.length})` : ''),
+                React.createElement("button", { className: "pz-cta", onClick: queue, disabled: !s.engine?.ready || !checking || !plan?.matches || sending || s.disconnected || !targets.length || targets.length > 100 },
+                    React.createElement(Icon, { icon: allBusy ? 'clock' : 'play' }),
+                    allBusy ? t('已全部加入队列', 'All already queued') : checking && !plan ? t('正在检查译文…', 'Checking…') : all ? t('重新翻译', 'Translate again') : t('开始翻译', 'Translate'),
+                    !allBusy && s.selected.length > 1 && plan?.matches ? ` (${targets.length})` : ''),
                 confirm === key && React.createElement(Dialog, { title: t('已有相同配置的译文', 'Matching translations found'), close: () => ask(false) },
                     React.createElement("p", null, t(`重新翻译 ${found.length} 篇文档会再次消耗模型额度。成功后优先显示新译文，原文件保留。`, `Retranslating ${found.length} documents uses additional quota. New results become primary only on success. Existing files are kept.`)),
                     React.createElement("div", { className: "pz-row pz-wrap" },
@@ -931,7 +944,7 @@ function apply(ctx) {
                         " \u2192 ",
                         o.to,
                         " \u00B7 ",
-                        o.modelName || o.model,
+                        route(o),
                         " \u00B7 ",
                         o.pages ? t(`第 ${o.pages} 页`, `p. ${o.pages}`) : t('全文', 'All'),
                         job.started && job.finished ? ` · ${seconds}s` : '',
