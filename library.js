@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, createReadStream, lstatSync, mkdirSync } from 'node:fs'
-import { access, appendFile, chmod, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { access, appendFile, chmod, copyFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -13,6 +13,29 @@ const maxSize = 100 * 1024 * 1024
 const types = { mono: 'mono.pdf', dual: 'dual.pdf', glossary: 'glossary.csv' }
 const idPattern = /^[a-f\d-]{36}$/i
 const regular = async path => (await lstat(path).catch(() => null))?.isFile() === true
+// Check only the edges of a PDF; never load large translations into memory.
+async function available(path, kind) {
+  try {
+    const stat = await lstat(path)
+    if (!stat.isFile() || !stat.size) return false
+    if (kind === 'glossary') return true
+    const file = await open(path, 'r')
+    try {
+      const head = Buffer.alloc(5), tail = Buffer.alloc(Math.min(1024, stat.size))
+      await file.read(head, 0, head.length, 0)
+      await file.read(tail, 0, tail.length, stat.size - tail.length)
+      return head.equals(Buffer.from('%PDF-')) && tail.includes('%%EOF')
+    } finally { await file.close() }
+  } catch { return false }
+}
+
+function sameTranslation(saved, requested) {
+  return (saved.provider ?? 'openai-codex') === requested.provider && saved.model === requested.model &&
+    saved.from === requested.from && saved.to === requested.to && (saved.pages ?? '') === requested.pages &&
+    Boolean(saved.tables) === requested.tables && Boolean(saved.ocr) === requested.ocr &&
+    (!requested.dual || Boolean(saved.alternating) === requested.alternating)
+}
+
 export class UserError extends Error {}
 export function check(condition, message = 'invalid') {
   if (!condition) throw new UserError(message)
@@ -227,6 +250,24 @@ export class Library {
     }
     this.db.prepare('UPDATE docs SET trash=0 WHERE id=?').run(id)
     return { id, duplicate }
+  }
+
+  async results(doc, requested) {
+    this.doc(doc)
+    const rows = this.db.prepare(`SELECT id, options, outputs, legacy FROM jobs
+      WHERE doc=? AND status='done' ORDER BY finished DESC, rowid DESC`).all(doc)
+    const results = []
+    for (const row of rows) {
+      if (requested && (row.legacy || !sameTranslation(JSON.parse(row.options), requested))) continue
+      const outputs = []
+      for (const kind of JSON.parse(row.outputs)) {
+        if (Object.hasOwn(types, kind) && await available(join(this.version(doc, row.id), types[kind]), kind)) outputs.push(kind)
+      }
+      if (requested && Object.keys(types).some(k => requested[k] && !outputs.includes(k))) continue
+      if (outputs.length) results.push({ id: row.id, outputs })
+      if (requested && results.length) break
+    }
+    return results
   }
 
   enqueue(doc, options) {

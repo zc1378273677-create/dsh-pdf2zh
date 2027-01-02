@@ -246,12 +246,24 @@ export class Studio {
         await this.stop()
         if (action === 'restart') this.start()
         break
-      case 'enqueue': {
-        const options = await this.optionsFor(request.options)
+      case 'results': return lib.results(id)
+      case 'plan': case 'enqueue': {
+        // Preview uses the catalog ID already resolved by the panel, never starts a worker.
+        const options = action === 'plan' ? settings(request.options, lib.defaultRates) : await this.optionsFor(request.options)
         const ids = request.ids
         check(Array.isArray(ids) && ids.length && ids.length <= 100 && new Set(ids).size === ids.length)
-        for (const doc of ids) { lib.doc(doc); check(!lib.active(doc), 'busy') }
-        for (const doc of ids) lib.enqueue(doc, options)
+        const matches = {}
+        for (const doc of ids) {
+          const [match] = await lib.results(doc, options)
+          if (match) matches[doc] = match.id
+        }
+        if (action === 'plan') return matches
+        check(!this.closed)
+        // Only explicit confirmation of this exact successful job allows a rerun.
+        const pending = ids.filter(doc => !matches[doc] || request.confirmed?.[doc] === matches[doc])
+        for (const doc of pending) check(!lib.active(doc), 'busy')
+        if (!pending.length) return { skipped: ids.length }
+        for (const doc of pending) lib.enqueue(doc, options)
         this.revision++
         this.pump()
         break
@@ -259,7 +271,10 @@ export class Studio {
       case 'retry': {
         const job = lib.job(id)
         check(job.status === 'failed' || job.status === 'cancelled')
-        lib.enqueue(job.doc, await this.optionsFor(job.options, { concurrency: 1, qps: 1 }))
+        const options = await this.optionsFor(job.options, { concurrency: 1, qps: 1 })
+        check(!(await lib.results(job.doc, options)).length, 'existing')
+        check(!this.closed)
+        lib.enqueue(job.doc, options)
         this.revision++
         this.pump()
         break
