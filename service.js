@@ -17,12 +17,14 @@ class PdfWebUI extends TypertRemoteService {
     })
     this.studio = studio
     this.launcher = createLauncher(studio.engine.root, 7860, undefined, bridgeEnv)
+    studio.legacyBusy = () => this.launcher.busy
     ctx.effect(() => this.launcher.close)
     ctx.effect(() => () => studio.close())
   }
 
   ensure() {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') return 'denied'
+    if (this.studio.engine.pending) return 'busy'
     return this.launcher.ensure()
   }
 
@@ -31,6 +33,7 @@ class PdfWebUI extends TypertRemoteService {
     if (typeof request !== 'string' || request.length > 360_000) return { error: 'invalid' }
     try {
       const command = JSON.parse(request)
+      if (command?.action === 'legacy' && this.studio.engine.pending) return { data: 'busy' }
       const result = command?.action === 'legacy' ? await this.launcher.open() : await this.studio.run(command)
       return { data: result ?? null }
     } catch (error) {

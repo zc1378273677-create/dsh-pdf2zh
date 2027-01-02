@@ -201,8 +201,20 @@ export class Studio {
     check(!this.closed && request)
     const lib = this.library
     const { action, id } = request
-    if (['start', 'restart', 'enqueue', 'retry'].includes(action)) check(this.engine.installed, 'missing')
+    if (['start', 'restart', 'enqueue', 'retry'].includes(action)) {
+      check(!this.engine.pending, 'busy')
+      check(this.engine.installed, 'missing')
+    }
     switch (action) {
+      case 'repairEngine':
+        check(!this.child && !this.current && !lib.next() && !this.legacyBusy?.(), 'engineBusy')
+        check(this.engine.canRepair && request.confirm === true)
+        this.engine.install(undefined, true)
+        break
+      case 'checkEngine':
+        check(this.engine.installed, 'missing')
+        this.engine.checkHealth()
+        break
       case 'install': this.engine.install(request.index); break
       case 'cancelInstall': await this.engine.cancel(); break
       case 'status':
@@ -271,6 +283,8 @@ export class Studio {
     await this.stop()
     await this.serial
     await this.engine.cancel()
+    await stopTree(this.engine.probe)
+    await this.engine.checking
     this.library.close()
   }
 }

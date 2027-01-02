@@ -16,15 +16,22 @@ async function fixture(t) {
   const studio = new Studio({ library, engine })
   const path = process.env.PATH
   // Only the test interpreters can be found. Never download anything in tests.
+  const runtime = { DSH_HOME: process.env.DSH_HOME, DSH_PRIMARY_RUNTIME: process.env.DSH_PRIMARY_RUNTIME }
+  process.env.DSH_HOME = dir
+  process.env.DSH_PRIMARY_RUNTIME = dir
   process.env.PATH = dir
   t.after(async () => {
+    for (const [name, value] of Object.entries(runtime)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
     process.env.PATH = path
     await studio.close()
     await rm(dir, { recursive: true, force: true })
   })
   const stub = (name, body) => writeFile(join(dir, name), '#!/bin/sh\nset -eu\n' + body, { mode: 0o700 })
   const call = (action, args) => studio.run({ action, ...args })
-  return { dir, engine, stub, call }
+  return { dir, engine, stub, call, studio }
 }
 
 test('only an existing patched source checkout may supply the parent venv', async t => {
@@ -224,4 +231,71 @@ test('automatic setup accepts only a known mirror during the probe', async t => 
   engine.onInstallerLine('packages')
   engine.onInstallerLine('index:ustc')
   assert.equal(engine.status.index, 'huawei')
+})
+
+test('explicit engine check is isolated, reports safe failures and can be retried', { skip: windows }, async t => {
+  const { engine, call } = await fixture(t)
+  await assert.rejects(call('checkEngine'), /missing/)
+  const python = executable(engine.root, 'python')
+  await mkdir(dirname(python), { recursive: true })
+  await writeFile(join(engine.root, '.ready'), '')
+  await writeFile(executable(engine.root, 'pdf2zh_next'), '')
+  await writeFile(python, '', { mode: 0o600 })
+  assert.equal((await call('status')).engine.health, undefined)
+  await call('checkEngine')
+  await engine.checking
+  assert.equal(engine.status.health, 'python')
+  await rm(python)
+  await writeFile(python, '#!/bin/sh\necho private-error >&2\nexit 1', { mode: 0o700 })
+  await call('checkEngine')
+  await engine.checking
+  assert.equal(engine.status.health, 'imports')
+  assert.equal(JSON.stringify(engine.status).includes('private-error'), false)
+  await writeFile(python, '#!/bin/sh\n[ "$1" = -I ] || exit 1\n/bin/sleep 0.1')
+  await call('checkEngine')
+  const first = engine.checking
+  await call('checkEngine')
+  assert.equal(engine.checking, first)
+  assert.equal((await call('status')).engine.health, 'checking')
+  await first
+  assert.equal(engine.status.health, 'ok')
+  assert.equal((await call('status')).status, 'stopped')
+})
+
+test('Linux checks DSH private Python after versioned PATH commands', async t => {
+  const { dir } = await fixture(t)
+  const runtime = join(dir, '中文 runtime')
+  const python = join(runtime, 'dependencies/python/bin/python3.12')
+  await mkdir(dirname(python), { recursive: true })
+  await writeFile(python, '')
+  const candidates = interpreterCandidates(false, { DSH_PRIMARY_RUNTIME: runtime, DSH_HOME: dir })
+  assert.deepEqual(candidates.slice(-2), [[python], ['python3']])
+  assert.deepEqual(candidates[0], ['python3.12'])
+  assert(!interpreterCandidates(false, { DSH_PRIMARY_RUNTIME: '.', DSH_HOME: dir }).flat().includes(python))
+})
+
+test('repair requires a failed check, ownership, confirmation and idle services', { skip: windows }, async t => {
+  const { engine, stub, call, studio } = await fixture(t)
+  await mkdir(dirname(executable(engine.root, 'python')), { recursive: true })
+  for (const path of [executable(engine.root, 'python'), executable(engine.root, 'pdf2zh_next'), join(engine.root, '.ready')]) await writeFile(path, '')
+  const repair = () => call('repairEngine', { confirm: true })
+  await assert.rejects(repair())
+  await call('checkEngine')
+  await engine.checking
+  await assert.rejects(repair())
+  await writeFile(join(engine.root, '.dsh-pdf2zh'), '')
+  assert(engine.status.canRepair)
+  await assert.rejects(call('repairEngine'))
+  studio.legacyBusy = () => true
+  await assert.rejects(repair(), /engineBusy/)
+  studio.legacyBusy = () => false
+  await stub('python3.12', `echo bundle
+    case "$*" in *--repair*) echo verify; /bin/sleep 0.1 ;; *) exit 1 ;; esac`)
+  await repair()
+  assert(!engine.status.ready)
+  await assert.rejects(call('start'), /busy/)
+  await engine.pending
+  assert.equal(engine.status.error, null)
+  assert.equal(engine.status.health, undefined)
+  assert(engine.status.ready)
 })

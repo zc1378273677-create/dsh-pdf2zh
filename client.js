@@ -102,7 +102,7 @@ function createStore(ctx, t) {
                     return;
                 const previous = state.jobs.filter(active);
                 const completed = next.jobs?.find(j => previous.some(p => p.id === j.id) && ['done', 'failed'].includes(j.status));
-                if (state.engine?.stage && next.engine?.ready)
+                if (state.engine?.stage && next.engine?.ready && !next.engine.error && !next.engine.health)
                     notify(t('翻译引擎已安装，可以开始翻译了', 'Engine installed. You can now translate.'));
                 // Older hosts can survive an in-place upgrade. Never keep a previous
                 // ready flag when the service no longer reports its engine state.
@@ -116,7 +116,7 @@ function createStore(ctx, t) {
             catch (error) {
                 set({ disconnected: true, denied: error.message === 'denied', revision: null, engine: null });
             }
-            if (!disposed && (state.engine?.stage || state.jobs.some(active) || ['starting', 'running', 'ready'].includes(state.status))) {
+            if (!disposed && (state.engine?.stage || state.engine?.health === 'checking' || state.jobs.some(active) || ['starting', 'running', 'ready'].includes(state.status))) {
                 timer = setTimeout(sync, state.disconnected || state.status === 'ready' ? 5000 : 950);
             }
         });
@@ -246,6 +246,7 @@ function apply(ctx) {
         pages: t('请检查页码，例如 1-3,5，且不要超过文档页数', 'Check page numbers and ranges, e.g. 1-3,5.'),
         languages: t('请选择不同的源语言和目标语言', 'Select two different languages.'),
         format: t('至少选择一种 PDF 格式', 'Choose at least one PDF format.'),
+        engineBusy: t('请先停止翻译服务并退出旧版 WebUI。如仍被占用，请重启 DSH。', 'Stop the translation service and legacy WebUI first. Restart DSH if still busy.'),
         busy: t('任务正在进行，请先完成或取消任务', 'Finish or cancel pending tasks first.'),
         pdf: t('PDF 受密码保护或文件损坏', 'Encrypted or unreadable PDF.'),
         interrupted: t('上次退出时中断，可手动重试', 'Interrupted on exit. Retry manually.'),
@@ -313,6 +314,13 @@ function apply(ctx) {
         const refresh = () => { store.sync(); store.loadModels(); };
         if (!engine || engine.ready) {
             const checking = engine === undefined;
+            const health = {
+                checking: t('正在检查 Python 和翻译模块…', 'Checking Python and translation modules…'),
+                ok: t('Python 和翻译模块加载正常。未测试模型连接。', 'Python and translation modules loaded. Model connection not tested.'),
+                python: t('无法启动引擎的 Python。请检查解释器路径和执行权限。', 'Cannot start engine Python. Check its path and permissions.'),
+                imports: t('引擎自检失败。请检查 Python 及依赖，或按 README 备份后重装引擎。', 'Engine check failed. Check Python and dependencies, or follow the README to back up and reinstall the engine.'),
+                timeout: t('自检超过 30 秒，请稍后重试。', 'Check timed out after 30 seconds. Try again later.'),
+            }[engine?.health];
             const label = engine?.ready ? t('翻译引擎已安装', 'Translation engine installed')
                 : checking ? t('正在检查翻译引擎…', 'Checking translation engine…')
                     : s.disconnected ? problem(s.denied ? 'denied' : 'connection')
@@ -320,7 +328,9 @@ function apply(ctx) {
             return React.createElement("div", { className: "pz-msg pz-row pz-wrap pz-engine" },
                 React.createElement("div", { className: "pz-grow", role: "status" },
                     React.createElement("strong", null, label),
+                    health && React.createElement("small", null, health),
                     !checking && !engine?.ready && !s.denied && React.createElement("small", null, t('升级后请从系统托盘完全退出 DSH，再重新打开「PDF 翻译」安装翻译引擎。', 'After updating, quit DSH completely from the system tray, then reopen Translate PDF to install the engine.'))),
+                engine?.ready && React.createElement(Button, { disabled: engine.health === 'checking', onClick: () => perform(() => run('checkEngine')) }, t('引擎自检', 'Check engine')),
                 React.createElement(Button, { icon: "refresh", onClick: refresh }, s.disconnected ? t('重新连接', 'Reconnect') : t('重新检测', 'Check again')));
         }
         const { stage, error } = engine;
@@ -436,6 +446,16 @@ function apply(ctx) {
                 React.createElement(Button, { icon: "folder", disabled: !folder || busy, onClick: () => change('choose') }, busy ? t('请选择文件夹…', 'Selecting…') : t('选择文件夹', 'Choose folder')),
                 React.createElement(Button, { className: "ghost", disabled: !folder?.custom || busy, onClick: () => change('reset') }, t('恢复默认', 'Restore default'))));
     }
+    function RepairEngine({ state: s }) {
+        const [confirm, setConfirm] = useState(false);
+        const busy = !['stopped', 'failed'].includes(s.status) || s.jobs.some(active);
+        return React.createElement("div", { className: "pz-msg pz-warn" },
+            s.engine.error && React.createElement("p", null, t('修复未完成，请检查基础 Python、安装包和目录权限。', 'Repair did not complete. Check Python, the plugin bundle and folder permissions.')),
+            busy ? problem('engineBusy') : confirm ? React.createElement(React.Fragment, null,
+                React.createElement("p", null, t('将备份旧环境并重新下载依赖。请先退出旧版 WebUI，并预留至少 3 GB。取消或失败后可重试，备份需手动恢复。', 'Backs up the old environment and downloads dependencies again. Close legacy WebUI and allow at least 3 GB. If interrupted, retry or restore the backup manually.')),
+                React.createElement(Button, { onClick: () => perform(() => run('repairEngine', { confirm: true })) }, t('确认备份并重装', 'Back up and reinstall')),
+                React.createElement(Button, { onClick: () => setConfirm(false) }, t('取消', 'Cancel'))) : React.createElement(Button, { onClick: () => setConfirm(true) }, t('修复引擎', 'Repair engine')));
+    }
     function Service({ state: s }) {
         const [open, toggle] = useState(false);
         const off = ['stopped', 'failed'].includes(s.status);
@@ -450,6 +470,7 @@ function apply(ctx) {
                     React.createElement(Badge, { status: s.status }),
                     React.createElement(Button, { icon: "refresh", disabled: busy || s.disconnected, onClick: () => control('restart') }, t('重新启动', 'Restart'))),
                 React.createElement(EngineSetup, { state: s }),
+                s.engine?.canRepair && React.createElement(RepairEngine, { state: s }),
                 React.createElement(ExportDirectory, null),
                 React.createElement("label", { className: "pz-row" },
                     t('空闲后自动停止', 'Stop when idle'),

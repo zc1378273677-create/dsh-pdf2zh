@@ -212,27 +212,54 @@ def verified_wheel(directory):
     return wheel
 
 
-def install(root):
+def probe_venv(command, root, env, **kwargs):
+    # A missing or invalid venv executable fails before a child can return a code.
+    try:
+        return subprocess.run(command, cwd=root, env=env, stdout=subprocess.PIPE, **kwargs)
+    except OSError as exc:
+        invalid = (errno.ENOENT, errno.ENOEXEC, getattr(errno, "ELOOP", -1))
+        if exc.errno not in invalid and getattr(exc, "winerror", None) != 193:  # ERROR_BAD_EXE_FORMAT
+            raise
+        stage("error:venvPython")
+        sys.exit(79)
+
+
+def install(root, repair=False):
     # Keep the venv at its final path: console scripts have absolute shebangs.
     # Only the plugin's own, incomplete venv may be replaced on retry.
     venv = root / ".venv"
     python = venv / ("Scripts/python.exe" if WINDOWS else "bin/python")
     cli = venv / ("Scripts/pdf2zh_next.exe" if WINDOWS else "bin/pdf2zh_next")
-    if venv.exists() and redirected(venv):
+    if venv.is_symlink() or (venv.exists() and redirected(venv)):
         sys.exit("Refusing a redirected environment")
     ready = root / ".ready"
-    if ready.is_file() and python.is_file() and cli.is_file():
+    if not repair and ready.is_file() and python.is_file() and cli.is_file():
         return
     # Validate before replacing a failed install or downloading dependencies.
     payload = verified_wheel(ENGINE / "bundle")
     stage("venv")
     check_interpreter()
-    ready.unlink(missing_ok=True)
     owner = root / ".dsh-pdf2zh"
+    if owner.is_symlink() or (owner.exists() and redirected(owner)):
+        sys.exit("Not a managed venv")
+    if ready.is_symlink() or (ready.exists() and redirected(ready)):
+        sys.exit("Invalid ready marker")
     if venv.exists():
-        if not owner.is_file() or redirected(owner):
+        if not owner.is_file() or not venv.is_dir():
             sys.exit("Not a managed venv")
-        shutil.rmtree(venv)
+        if ready.is_file():
+            # Preserve even a broken, previously verified environment. Move it
+            # first so an interrupted repair never leaves it marked disposable.
+            backup = Path(tempfile.mkdtemp(prefix=".backup-", dir=root))
+            venv.rename(backup / ".venv")
+            try:
+                ready.rename(backup / ".ready")
+            except OSError:
+                (backup / ".venv").rename(venv)
+                raise
+        else:
+            shutil.rmtree(venv)
+    ready.unlink(missing_ok=True)
     owner.touch()
 
     # Do not let a parent virtualenv or pip target redirect writes.
@@ -264,9 +291,9 @@ def install(root):
         sys.exit(79)
     # A successful venv command does not guarantee its Python can start.
     # Reject only this candidate before any package downloads begin.
-    probe = subprocess.run(
+    probe = probe_venv(
         [python, "-I", "-X", "utf8", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
-        cwd=root, env=env, stdout=subprocess.PIPE, encoding="utf-8",
+        root, env, encoding="utf-8",
     )
     if probe.returncode or not probe.stdout.strip():
         stage("error:venvPython")
@@ -277,9 +304,7 @@ def install(root):
 
     pip = [python, "-I", "-u", "-X", "utf8", "-m", "pip", "--disable-pip-version-check",
            "--no-input", "--timeout", "120", "--retries", "5"]
-    help_result = subprocess.run(
-        [*pip, "install", "--help"], cwd=root, env=env, stdout=subprocess.PIPE,
-    )
+    help_result = probe_venv([*pip, "install", "--help"], root, env)
     if help_result.returncode:
         stage("error:venvPip")
         sys.exit(79)
@@ -326,7 +351,7 @@ def main():
         sys.exit("Expected a private engine directory")
     with (directory / ".install.lock").open("a+b") as lock:
         lock_installation(lock)
-        install(directory)
+        install(directory, repair="--repair" in sys.argv[2:])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Exercise the packaged installer protocol without fetching packages."""
 
 from contextlib import redirect_stderr, redirect_stdout
+import errno
 import hashlib
 import io
 import json
@@ -118,7 +119,9 @@ class ProgressTests(unittest.TestCase):
             run.assert_not_called()
             self.assertTrue(partial.is_file())
             (self.root / '.dsh-pdf2zh').touch()
-            for steps, reason in [([created, failed], 'venvPython'), ([created, probe, failed], 'venvPip')]:
+            missing = FileNotFoundError(errno.ENOENT, 'private diagnostics')
+            for steps, reason in [([created, failed], 'venvPython'), ([created, probe, failed], 'venvPip'),
+                                  ([created, missing], 'venvPython'), ([created, probe, missing], 'venvPython')]:
                 run.side_effect = steps
                 with self.assertRaises(SystemExit) as stopped:
                     install(self.root)
@@ -127,6 +130,13 @@ class ProgressTests(unittest.TestCase):
                 self.assertFalse((self.root / '.ready').exists())
                 self.assertEqual(self.output.getvalue().splitlines()[-1], 'error:' + reason)
             self.assertNotIn('private diagnostics', self.output.getvalue())
+
+    def test_probe_does_not_retry_permission_or_disk_errors(self):
+        for code in (errno.EACCES, errno.ENOSPC):
+            with patch.object(subprocess, 'run', side_effect=OSError(code, 'failed')), \
+                    self.assertRaises(OSError) as error:
+                installer['probe_venv'](['python'], self.root, {})
+            self.assertEqual(error.exception.errno, code)
 
     def test_ready_environment_is_not_rebuilt(self):
         windows = installer['WINDOWS']
@@ -140,6 +150,46 @@ class ProgressTests(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(self.output.getvalue(), '')
         self.assertTrue((self.root / '.ready').is_file())
+
+    def test_repair_preserves_original_after_failed_bootstrap_and_retry(self):
+        install = installer['install']
+        venv = self.root / '.venv'
+        venv.mkdir()
+        (venv / 'original').write_bytes(b'original')
+        (self.root / '.ready').touch()
+        (self.root / '.dsh-pdf2zh').touch()
+        (self.root / 'pdf2zh_files').mkdir()
+        failed = subprocess.CompletedProcess([], 1, 'ensurepip failed')
+        with patch.dict(install.__globals__, verified_wheel=Mock(), check_interpreter=Mock()), \
+                patch.object(subprocess, 'run', return_value=failed), redirect_stdout(self.output):
+            with self.assertRaises(SystemExit):
+                install(self.root, repair=True)
+            venv.mkdir()
+            (venv / 'partial').touch()
+            with self.assertRaises(SystemExit):
+                install(self.root)
+        backup, = self.root.glob('.backup-*')
+        self.assertTrue((backup / '.ready').is_file())
+        self.assertEqual((backup / '.venv/original').read_bytes(), b'original')
+        self.assertTrue((self.root / 'pdf2zh_files').is_dir())
+        self.assertFalse((self.root / '.ready').exists())
+        self.assertFalse(venv.exists())
+
+    def test_repair_preflight_does_not_modify_the_environment(self):
+        install = installer['install']
+        (self.root / '.venv').mkdir()
+        (self.root / '.ready').touch()
+        with patch.dict(install.__globals__, verified_wheel=Mock(), check_interpreter=Mock()), \
+                redirect_stdout(self.output):
+            with self.assertRaisesRegex(SystemExit, 'Not a managed venv'):
+                install(self.root, repair=True)
+            (self.root / '.dsh-pdf2zh').touch()
+            with patch.dict(install.__globals__, check_interpreter=Mock(side_effect=SystemExit(79))), \
+                    self.assertRaises(SystemExit):
+                install(self.root, repair=True)
+        self.assertTrue((self.root / '.venv').is_dir())
+        self.assertTrue((self.root / '.ready').is_file())
+        self.assertFalse(list(self.root.glob('.backup-*')))
 
     def test_broken_runtime(self):
         with patch('builtins.__import__', side_effect=ImportError('DLL load failed')):

@@ -12,11 +12,16 @@ const versions = ['3.12', '3.13', '3.11', '3.10']
 // Only consider the host's own runtime locations. No registry edits or
 // client-provided paths. install.py checks each interpreter before using it.
 export function interpreterCandidates(win = windows, env = process.env) {
-  if (!win) return [...versions.map(version => [`python${version}`]), ['python3']]
   const home = env.DSH_HOME?.trim() || join(homedir(), '.dsh')
   const roots = [env.DSH_PRIMARY_RUNTIME, join(home, 'dsh-runtimes', 'dsh-primary-runtime')]
-  const bundled = [...new Set(roots.filter(path => path && isAbsolute(path))
-    .map(path => join(path, 'dependencies', 'python', 'python.exe')))]
+  const dirs = [...new Set(roots.filter(path => path && isAbsolute(path))
+    .map(path => join(path, 'dependencies', 'python')))]
+  if (!win) {
+    const names = versions.map(version => `python${version}`)
+    const local = dirs.flatMap(dir => [...names, 'python3', 'python'].map(name => join(dir, 'bin', name)))
+    return [...names, ...local.filter(path => existsSync(path)), 'python3'].map(path => [path])
+  }
+  const bundled = dirs.map(dir => join(dir, 'python.exe'))
   return [...bundled.filter(path => existsSync(path)).map(path => [path]),
     ...versions.map(version => ['py.exe', `-${version}`]), ['python.exe'], ['python3.exe']]
 }
@@ -81,12 +86,47 @@ export class Engine {
     return keys
   }
 
+  get canRepair() {
+    return !this.source && !this.pending && !this.checking && this.installed &&
+      ['python', 'imports'].includes(this.health) && existsSync(join(this.root, '.dsh-pdf2zh'))
+  }
+
   get status() {
-    const status = { ready: this.installed, stage: this.stage, error: this.error }
+    const status = { ready: !this.pending && this.installed, stage: this.stage, error: this.error }
+    if (status.ready && this.health) status.health = this.health
+    if (this.canRepair) status.canRepair = true
     if (!status.ready) status.indexes = this.indexes
     if (this.stage) status.index = this.index
     if (this.progress) status.progress = this.progress
     return status
+  }
+
+  // Only an explicit check starts Python. Import the same modules as the worker
+  // without executing main(), warming assets or contacting a model.
+  checkHealth() {
+    if (this.checking || this.pending || !this.installed) return
+    this.health = 'checking'
+    const flags = this.source ? [] : ['-I']
+    const probe = 'import runpy, sqlite3, ssl, sys; runpy.run_path(sys.argv[1])'
+    const child = this.probe = spawn(executable(this.root, 'python'),
+      [...flags, '-B', '-X', 'utf8', '-c', probe, join(pluginDir, 'worker.py')], {
+        cwd: this.root, stdio: 'ignore', windowsHide: true, detached: !windows,
+        env: { ...process.env, PYTHONPATH: this.root, GRADIO_ANALYTICS_ENABLED: 'False' },
+      })
+    this.checking = new Promise(resolve => {
+      const timer = setTimeout(() => {
+        this.health = 'timeout'
+        if (windows) void stopTree(child)
+        else child.kill('SIGKILL')
+      }, 30000)
+      child.once('error', () => { this.health = 'python' })
+      child.once('close', code => {
+        clearTimeout(timer)
+        if (this.health === 'checking') this.health = code === 0 ? 'ok' : 'imports'
+        this.checking = this.probe = null
+        resolve()
+      })
+    })
   }
 
   onInstallerLine(line) {
@@ -105,20 +145,23 @@ export class Engine {
 
   // Installation is explicit and outlives a panel mount. Do not block RPCs
   // (including uploads, polling and cancellation) while pip downloads packages.
-  install(index = this.indexes[0]) {
-    if (this.pending || this.source || this.installed) return
+  install(index = this.indexes[0], repair = false) {
+    if (repair ? !this.canRepair : this.pending || this.checking || this.source || this.installed) return
+    if (!repair) this.health = null
     if (!this.indexes.includes(index)) throw Error('invalid')
     this.index = index
     this.error = null
     this.cancelled = false
-    this.pending = this.setup().catch(() => { this.error = this.stage }).finally(() => {
-      if (this.cancelled || this.installed) this.error = null
+    this.pending = this.setup(repair).catch(() => { this.error = this.stage }).finally(() => {
+      if (this.cancelled) this.error = null
+      if (!this.installed || (!this.cancelled && !this.error)) this.health = null
       this.stage = this.progress = this.pending = this.child = null
     })
   }
 
-  async setup() {
+  async setup(repair = false) {
     const flags = this.index === 'auto' ? ['--auto'] : []
+    if (repair) flags.push('--repair')
     const url = packageIndexes.get(this.index)
     const env = url ? { ...process.env, PIP_INDEX_URL: url } : process.env
     let rejected, incompatible

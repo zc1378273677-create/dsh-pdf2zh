@@ -77,6 +77,7 @@ export function createLauncher(root, port = 7860, openBrowser = defaultBrowser, 
   }
 
   return {
+    get busy() { return !!(child || pending || opening) },
     ensure() {
       pending ??= ensureReady().finally(() => { pending = undefined })
       return pending
