@@ -1,6 +1,6 @@
 {
   "name": "dsh-pdf2zh",
-  "version": "0.5.1-rc.1",
+  "version": "0.5.1",
   "description": "Local PDF translation workbench, library and task queue for DSH",
   "repository": {
     "type": "git",
