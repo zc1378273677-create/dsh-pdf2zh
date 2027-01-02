@@ -4,7 +4,7 @@
 
 把 PDF 拖进 DeepSeek Harness（DSH）侧栏，选择模型和页码，即可导出**双语对照 PDF、单语 PDF 和 CSV 术语表**。原文和历次译文保存在本机文库。排版与翻译由 [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) 提供。
 
-**Windows x64 / Linux** · [正式版 v0.5.1](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.1)
+**Windows x64 / Linux** · [预发行版 v0.5.1-rc.1](https://github.com/zc1378273677-create/dsh-pdf2zh/releases/tag/v0.5.1-rc.1)
 
 > **隐私与费用**：无需另填 API Key，插件不会读取或复制 OAuth 凭证。翻译时，DSH 会把文档片段发给所选模型的提供商，可能消耗账号额度。请先确认文档可以外发。
 
@@ -20,7 +20,7 @@
 https://github.com/zc1378273677-create/dsh-pdf2zh
 
 1. 确认操作系统和当前 DSH 配置（desktop 或 web）。不确定就先问我，不要覆盖同名插件。
-2. Windows x64 和 Linux 都使用正式版 v0.5.1。其他系统请先停止并告诉我。
+2. Windows x64 和 Linux 都使用预发行版 v0.5.1-rc.1。其他系统请先停止并告诉我。
    不要降级已安装的版本。
 3. 下载对应版本的 .tgz，用同一发行页的 SHA256SUMS 校验后安装并启用。不要关闭证书验证。
 4. 检查 Python。安装引擎无需 Git。Windows 优先用 DSH 自带的 Python，不修改注册表。
@@ -38,7 +38,7 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 | :---: | :---: |
 | [![文库中的示例文档、页数和翻译状态](screenshots/library.png)](screenshots/library.png) | [![翻译队列、进度与导出按钮](screenshots/queue.png)](screenshots/tasks.png) |
 
-**v0.5.1 正式版**已内置适配好的引擎主包，无需 Git。可自动检测下载源、自定义导出目录。重复导出同一份译文时，直接显示已有文件的位置。
+**v0.5.1-rc.1 预发行版**已内置适配好的引擎主包，无需 Git。可自动检测下载源、自定义导出目录。重复导出同一份译文时，直接显示已有文件的位置。
 
 | 服务设置 · 下载源和导出目录 | 文档详情 · 历次译文和术语表 |
 | :---: | :---: |
@@ -48,10 +48,10 @@ https://github.com/zc1378273677-create/dsh-pdf2zh
 
 在 DSH 桌面端打开「插件 → 添加插件」，粘贴下方链接，安装并启用。升级后请从系统托盘完全退出并重启 DSH。
 
-**Windows x64 / Linux · 正式版 v0.5.1**
+**Windows x64 / Linux · 预发行版 v0.5.1-rc.1**
 
 ```text
-https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-pdf2zh-0.5.1.tgz
+https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1-rc.1/dsh-pdf2zh-0.5.1-rc.1.tgz
 ```
 
 1. **准备环境**：使用支持 `node:sqlite` 和面板的本机 DSH，配置文本模型，预留至少 3 GB 空间。需要 Python 3.10–3.13（推荐 3.12，含 `venv` 和 `ensurepip`）。
@@ -62,7 +62,7 @@ https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-p
 
 > **安装提示**：使用本仓库的 `.tgz`，不要安装 Source code 压缩包。若添加插件时遇到证书错误，可用浏览器下载并校验 `.tgz`，再用本地路径添加，不要关闭证书验证。另一个同名项目提供的是 `pdf2zh` 工具，请勿装到同一 DSH 配置中。
 
-### Windows x64 / Linux 正式版 v0.5.1 · 安装详情
+### Windows x64 / Linux 预发行版 v0.5.1-rc.1 · 安装详情
 
 [查看安装按钮](screenshots/install.png)
 
@@ -71,7 +71,7 @@ https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-p
 使用 `dsh web` 的用户也可执行以下命令，然后重启对应的宿主。`web` 与桌面端不是同一个配置，桌面端请使用上面的插件页面。
 
 ```sh
-dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1/dsh-pdf2zh-0.5.1.tgz
+dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/releases/download/v0.5.1-rc.1/dsh-pdf2zh-0.5.1-rc.1.tgz
 ```
 
 #### 下载源和安装进度
@@ -82,7 +82,7 @@ dsh plugin --profile web add https://github.com/zc1378273677-create/dsh-pdf2zh/r
 
 #### 安装位置与排错
 
-**看不到安装按钮？** 如果从旧版切换到 v0.5.1，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
+**看不到安装按钮？** 如果从旧版切换到 v0.5.1-rc.1，请先保存工作，从系统托盘完全退出 DSH，然后重新打开「PDF 翻译」。只关窗口或禁用再启用插件可能仍在使用旧后台。在右上角「服务设置」中查看状态或点击「重新检测」。已找到可用引擎时不会再提示安装，可以直接启动服务。
 
 - Windows：文库与引擎位于 `%LOCALAPPDATA%\dsh-pdf2zh\`，Python 可执行文件位于 `engine-<上游版本>-<修订号>\.venv\Scripts\python.exe`。安装时先检查 DSH 自带的 Python，跳过无法加载 SSL、SQLite 或无法创建虚拟环境的解释器，再通过 `py.exe` 查找 3.12、3.13、3.11、3.10，最后尝试 `python.exe`、`python3.exe`。如果 DSH 升级移除了原来的 Python，可能需要修复引擎。若提示不支持平台，请确认使用的是本页的 `.tgz`，不要更改旧版清单或关闭 DSH 的平台检查。
 - Linux 默认引擎根目录：`~/.local/share/dsh-pdf2zh/engine-<上游版本>-<适配修订号>/`。插件在此创建 `.venv`，不修改系统 Python。安装器依次查找 `python3.12`、`python3.13`、`python3.11`、`python3.10`，再检查 DSH 主运行时的 `dependencies/python/bin`，最后尝试 `python3`。找不到环境时，确认 DSH 的 `PATH` 中有相应解释器，安装后重启 DSH。
