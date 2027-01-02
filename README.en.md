@@ -1,6 +1,6 @@
 # dsh-pdf2zh · Translate PDF
 
-[简体中文](README.md) · English · [Agent setup](#copy-this-to-your-agent) · [Manual setup](#manual-setup) · [Screenshots](#screenshots) · [Releases](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
+[简体中文](README.md) · English · [What’s new](#v060-highlights) · [Agent setup](#copy-this-to-your-agent) · [Manual setup](#manual-setup) · [Screenshots](#screenshots) · [Releases](https://github.com/zc1378273677-create/dsh-pdf2zh/releases)
 
 Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page range, then export **bilingual PDFs, translated PDFs and CSV glossaries**. Originals and previous translations stay in your local library. Powered by [PDFMathTranslate-next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next).
 
@@ -9,6 +9,19 @@ Drop a PDF into the DeepSeek Harness (DSH) sidebar, choose a model and page rang
 > **Privacy and cost:** No extra API key is needed. The plugin does not read or copy OAuth credentials. Translation sends text fragments to the selected model provider through DSH and may incur charges. Use only documents you can share with that provider.
 
 ![Translate PDF: import files and select languages, model, pages and outputs (sample data)](screenshots/translate.png)
+
+## v0.6.0 highlights
+
+**Translate only what’s missing.** Select 10 papers from the library. If 6 already have all the requested files with matching settings, only the other 4 are submitted by default. You can opt in and confirm to translate the matched papers again.
+
+- **Translate:** Select up to 100 documents from the library and keep selections across searches. Open a matching translation under the filename, even while another job for that paper is queued. The same document won’t be queued twice.
+- **Library:** Export the original, translated PDF, bilingual PDF and glossary separately. When settings and available outputs match, only the latest version is shown. Older files stay on disk. Use the **PDF missing** filter to find unavailable translations.
+- **Tasks:** Each document has one card showing the model and provider, with earlier jobs collapsed. Filter by status, search by filename or model, and clear failed or cancelled attempts in bulk without deleting translations.
+- **First startup:** Choose to download assets after installation (~337 MB for an empty cache). Up to four CMaps, fonts or layout models download at once, with overall progress, speed and estimated time remaining.
+
+**Why didn’t the same model match?** Models with the same ID from different providers are treated separately. Languages, page ranges and options such as OCR also matter. Concurrency and QPS do not. All requested outputs must be available.
+
+Upgrading from v0.5.1? Keep your local library, compatible engine and cached assets. After updating, quit DSH completely from the system tray and restart it.
 
 ## Copy this to your Agent
 
