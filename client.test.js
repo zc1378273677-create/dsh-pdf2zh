@@ -369,3 +369,17 @@ test('asset startup uses aggregate bytes for progress, speed and ETA', async t=>
   assert.match(JSON.stringify(tree),/1.0 MB \/ 4.0 MB.*1.0 MB\/s.*约剩 3 秒/)
   assert.equal(findElement(tree,'progress').props.max,4194304)
 })
+
+test('post-install asset download requires opting in before Install', async t => {
+  const { slots, requests } = await mount(t,true,{engine:{ready:false,indexes:['auto']}})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const render=()=>{const setup=findElement(panel(),'EngineSetup');return setup.type(setup.props)}
+  const checkbox=findElement(render(),'input')
+  assert.equal(checkbox.props.checked,false)
+  checkbox.props.onChange({target:{checked:true}})
+  assert.equal(findElement(render(),'input').props.checked,true)
+  assert(!requests.some(x=>x.action==='install'))
+  await findElement(render(),'Button').props.onClick()
+  assert.deepEqual(requests.find(x=>x.action==='install'),{action:'install',index:'auto',prewarm:true})
+})
