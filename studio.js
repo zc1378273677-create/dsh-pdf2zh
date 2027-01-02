@@ -113,7 +113,11 @@ export class Studio {
       if (!['fonts', 'cmap', 'models', 'verify'].includes(kind) ||
           (source !== undefined && !['modelscope', 'hf-mirror', 'github', 'huggingface'].includes(source)) ||
           ![done, total, received, size].every(n => Number.isSafeInteger(n) && n >= 0) || !total || done > total || (size && received > size)) return
+      const { bytesDone, bytesTotal, rate } = data
       this.assets = { kind, source, done, total, received, size }
+      if ([bytesDone, bytesTotal, rate].every(n => Number.isSafeInteger(n) && n >= 0) && (!bytesTotal || bytesDone <= bytesTotal)) {
+        Object.assign(this.assets, { bytesDone, bytesTotal, rate })
+      }
     } else if (data.type === 'ready') {
       this.assets = null
       this.status = 'ready'
@@ -215,7 +219,18 @@ export class Studio {
         check(this.engine.installed, 'missing')
         this.engine.checkHealth()
         break
-      case 'install': this.engine.install(request.index); break
+      case 'install': {
+        const engine = this.engine
+        const previous = engine.pending
+        engine.install(request.index)
+        // Only an explicitly requested, newly started installation may prewarm.
+        if (request.prewarm === true && engine.pending && !previous) {
+          engine.pending.then(() => {
+            if (!this.closed && !engine.cancelled && !engine.error && engine.installed && !engine.pending) this.start()
+          })
+        }
+        break
+      }
       case 'cancelInstall': await this.engine.cancel(); break
       case 'status':
         return { status: this.status, error: this.error, assets: this.assets ?? null, engine: this.engine.status, current: this.current, idle: lib.idle, defaultRates: lib.defaultRates,

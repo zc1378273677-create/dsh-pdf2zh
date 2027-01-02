@@ -443,3 +443,23 @@ test('missingPdfs checks older translations, not just the latest attempt or glos
   await assert.rejects(call('missingPdfs',{ids:Array(101).fill(id)}),/invalid/)
   assert.equal(workers.length,0)
 })
+
+test('asset prewarm starts only after an opted-in successful install and submits no jobs', async t => {
+  const {studio,call,workers}=await fixture(t)
+  const engine=studio.engine
+  engine.install=()=>{engine.pending=Promise.resolve().finally(()=>{engine.pending=null})}
+  await call('install')
+  engine.cancelled=true
+  await call('install',{prewarm:true})
+  engine.cancelled=false
+  engine.error='packages'
+  await call('install',{prewarm:true})
+  assert.equal(workers.length,0)
+  engine.error=null
+  await call('install',{prewarm:true})
+  assert.equal(workers.length,1)
+  workers[0].send({type:'assets',kind:'fonts',done:2,total:4,bytesDone:512,bytesTotal:4096,rate:32})
+  assert.equal((await call('status')).assets.bytesDone,512)
+  workers[0].send({type:'ready'})
+  assert.equal(workers[0].stdin.read(),null)
+})

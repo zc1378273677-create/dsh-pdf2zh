@@ -360,3 +360,12 @@ for (const mixed of [false,true]) test(`busy documents retain matching history, 
   await submit.props.onClick()
   assert.deepEqual(requests.filter(r=>r.action==='enqueue').map(r=>r.ids),mixed?[['new']]:[])
 })
+
+test('asset startup uses aggregate bytes for progress, speed and ETA', async t=>{
+  const {slots}=await mount(t,true,{engine:{ready:true},status:'starting',assets:{kind:'fonts',source:'github',done:176,total:181,bytesDone:1048576,bytesTotal:4194304,rate:1048576}})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const setup=findElement(panel(),'EngineSetup'),tree=setup.type(setup.props)
+  assert.match(JSON.stringify(tree),/1.0 MB \/ 4.0 MB.*1.0 MB\/s.*约剩 3 秒/)
+  assert.equal(findElement(tree,'progress').props.max,4194304)
+})

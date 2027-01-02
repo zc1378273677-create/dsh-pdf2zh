@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -64,6 +65,40 @@ class SourceTests(unittest.TestCase):
             self.assertEqual((Path(tmp) / item['name']).read_bytes(), content)
             self.assertFalse(list(Path(tmp).glob('*.part')))
             self.assertEqual(events[-1]['done'], 1)
+            self.assertEqual(events[-1]['bytesDone'], len(content))
+            self.assertEqual(events[-1]['bytesTotal'], 0)
+
+    def test_four_parallel_downloads_and_cumulative_progress(self):
+        fetch = sources['fetch_assets']
+        barrier = threading.Barrier(4, timeout=5)
+        threads, events = set(), []
+        def reply(request):
+            threads.add(threading.get_ident())
+            barrier.wait()
+            return httpx.Response(200, content=b'abc')
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(fetch.__globals__, fastest=lambda *_: 'github'), \
+                patch.object(httpx, 'Client', return_value=httpx.Client(transport=httpx.MockTransport(reply))):
+            items = [('fonts', Path(tmp)/str(i), 'digest', {'github': 'https://github.invalid/test'}) for i in range(8)]
+            fetch(items, 24, lambda path, digest: path.read_bytes() == b'abc', events.append)
+            self.assertEqual(len(threads), 4)
+            self.assertEqual(len(list(Path(tmp).iterdir())), 8)
+            for field, total in [('done', 8), ('bytesDone', 24)]:
+                values = [e[field] for e in events]
+                self.assertEqual(values, sorted(values))
+                self.assertEqual(values[-1], total)
+            self.assertEqual(events[-1]['kind'], 'verify')
+
+    def test_failed_batch_never_publishes_corrupt_files(self):
+        fetch = sources['fetch_assets']
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=b'bad'))
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(fetch.__globals__, fastest=lambda *_: 'github'), \
+                patch.object(httpx, 'Client', return_value=httpx.Client(transport=transport)):
+            items = [('fonts', Path(tmp)/str(i), 'digest', {'github': 'https://github.invalid/test'}) for i in range(12)]
+            with self.assertRaises(ConnectionError):
+                fetch(items, 36, lambda *_: False, lambda _: None)
+            self.assertFalse(list(Path(tmp).iterdir()))
 
 
 if __name__ == '__main__':

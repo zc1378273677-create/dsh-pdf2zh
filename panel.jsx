@@ -92,7 +92,7 @@ function createStore(ctx, t) {
         if (disposed) return
         const previous = state.jobs.filter(active)
         const completed = next.jobs?.find(j => previous.some(p => p.id === j.id) && ['done', 'failed'].includes(j.status))
-        if (state.engine?.stage && next.engine?.ready && !next.engine.error && !next.engine.health) notify(t('翻译引擎已安装，可以开始翻译了', 'Engine installed. You can now translate.'))
+        if (state.engine?.stage && next.engine?.ready && !next.engine.error && !next.engine.health) notify(next.status === 'starting' ? t('引擎已安装，正在准备翻译资源…', 'Engine installed. Preparing assets…') : t('翻译引擎已安装，可以开始翻译了', 'Engine installed. You can now translate.'))
         // Older hosts can survive an in-place upgrade. Never keep a previous
         // ready flag when the service no longer reports its engine state.
         set({ ...next, engine: next.engine ?? null, disconnected: false, denied: false })
@@ -244,16 +244,18 @@ function apply(ctx) {
   function EngineSetup({ state: s }) {
     const { engine } = s
     if (engine?.ready && s.status === 'starting' && s.assets) {
-      const { kind, source, done, total, received, size: length } = s.assets
+      const { kind, source, done, total, received, size: length, bytesDone, bytesTotal, rate } = s.assets
       const label = { fonts: t('字体', 'fonts'), cmap: t('字符映射', 'CMaps'), models: t('版面模型', 'layout model') }[kind]
       const host = { modelscope: 'ModelScope', 'hf-mirror': 'HF Mirror', github: 'GitHub', huggingface: 'Hugging Face' }[source]
       const title = kind === 'verify' ? t('正在验证资源…', 'Verifying assets…')
         : host ? t(`正在下载${label} · ${host}`, `Downloading ${label} · ${host}`) : t('正在检测资源下载源…', 'Checking asset mirrors…')
-      const bytes = received ? ` · ${size(received)}${length ? ` / ${size(length)}` : ''}` : ''
+      const seconds = bytesTotal && rate ? Math.ceil((bytesTotal - bytesDone) / rate) : 0
+      const remaining = seconds >= 60 ? t(`约剩 ${Math.ceil(seconds/60)} 分钟`, `~${Math.ceil(seconds/60)} min left`) : t(`约剩 ${seconds} 秒`, `~${seconds}s left`)
+      const bytes = bytesDone !== undefined ? ` · ${size(bytesDone)}${bytesTotal ? ` / ${size(bytesTotal)}` : ''}` : received ? ` · ${size(received)}${length ? ` / ${size(length)}` : ''}` : ''
       return <div className="pz-msg pz-row pz-engine"><div className="pz-grow" role="status">
         <strong>{title}</strong>
-        <progress aria-label={title} value={done + (length ? received / length : 0)} max={total}/>
-        <small>{t(`已完成 ${done} / ${total} 个资源`, `Assets ready: ${done} / ${total}`)}{bytes}</small>
+        <progress aria-label={title} value={bytesTotal ? bytesDone : done + (length ? received / length : 0)} max={bytesTotal || total}/>
+        <small>{t(`已完成 ${done} / ${total} 个资源`, `Assets ready: ${done} / ${total}`)}{bytes}{rate && done < total ? ` · ${size(rate)}/s` : ''}{seconds && done < total ? ` · ${remaining}` : ''}</small>
       </div></div>
     }
     const refresh = () => { store.sync(); store.loadModels() }
@@ -348,6 +350,8 @@ function apply(ctx) {
         </> : <>
           <strong>{error ? t('翻译引擎安装失败', 'Engine installation failed') : t('首次翻译前需要安装本地引擎', 'Set up the local engine before translating')}</strong>
           <small>{t('已内置引擎包，无需 Git。需要 Python 3.10–3.13，Windows 优先使用 DSH 自带的 Python。自动选择会在安装前检测下载源。', 'Engine bundled. No Git required. Requires Python 3.10–3.13. Windows checks DSH’s Python first. Automatic tests package mirrors before downloading dependencies.')}</small>
+          <label className="pz-check"><input type="checkbox" checked={!!s.prewarm} onChange={e=>set({prewarm:e.target.checked})}/>
+            {t('安装后启动服务并预下载资源（约 337 MB）。不勾选则首次启动时下载。', 'Start the service after installation to fetch assets (~337 MB). Otherwise downloaded on first start.')}</label>
         </>}
         {error && <small className="pz-warn">{failures[error] || problem('operation')}</small>}
       </div>
@@ -358,7 +362,7 @@ function apply(ctx) {
               {engine.indexes.map(key => <option key={key} value={key}>{indexes[key]}</option>)}
             </select>
           </label>}
-          <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install', { index }))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>
+          <Button className="pz-install" icon={error ? 'refresh':'down'} onClick={()=>perform(()=>run('install', { index, prewarm: s.prewarm || undefined }))}>{error ? t('重试安装','Retry install') : t('安装翻译引擎','Install engine')}</Button>
         </div>}
     </div>
   }
