@@ -5,15 +5,29 @@ import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
 
 // Run the shipped factory and its mount effects without requiring a DSH install.
-async function mount(t, loopback = true, status = {}) {
+async function mount(t, loopback = true, status = {}, responses = {}) {
   const slots = new Map(), calls = [], requests = [], cleanup = []
   let bundle, locale, contribution
   const code = await readFile(new URL('./client.js', import.meta.url), 'utf8')
   runInNewContext(code, { window: { __ModuleLoader__: { load: entry => { bundle = entry } } }, setTimeout, clearTimeout })
   let rendered = false
+  // A test can rerender one child with stable state slots and its initial effects.
+  let cursor = 0, initial = false
+  const values = []
+  const renderChild = (child, first = false) => {
+    cursor = 0; initial = first
+    const result = child.type(child.props)
+    initial = false
+    return result
+  }
   const react = {
+    useState(value) {
+      const i = cursor++
+      if (initial) values[i] = value
+      return [values[i], next => { values[i] = next }]
+    },
     createElement: (type, props, ...children) => ({ type, props, children }),
-    useEffect(fn) { if (!rendered) { rendered = true; fn() } },
+    useEffect(fn) { if (initial) cleanup.push(fn()); else if (!rendered) { rendered = true; fn() } },
     useSyncExternalStore: (_, snapshot) => snapshot(),
   }
   const plugin = bundle.factory(id => id === 'react' ? react : {})
@@ -28,6 +42,7 @@ async function mount(t, loopback = true, status = {}) {
         requests.push(request)
         const { action } = request
         calls.push(action)
+        if (Object.hasOwn(responses, action)) return { ok:true, value:{data:responses[action]} }
         return { ok: true, value: { data: action === 'models' ? [{ provider:'sample', id:'test', name:'Test' }] : { status: 'stopped', docs: [], jobs: [], ...status } } }
       } }
     },
@@ -37,7 +52,7 @@ async function mount(t, loopback = true, status = {}) {
     },
   })
   t.after(() => cleanup.forEach(fn => fn?.()))
-  return { slots, calls, contribution, requests }
+  return { slots, calls, contribution, requests, renderChild }
 }
 
 test('register a global PDF panel and a matching sidebar entry without starting Python', async t => {
@@ -167,4 +182,50 @@ test('startup shows the selected resource mirror and real progress', async t => 
   const view = setup.type(setup.props)
   assert.match(JSON.stringify(view), /版面模型.*ModelScope.*3 \/ 4.*1 KB \/ 4 KB/)
   assert.equal(findElement(view, 'progress').props.value, 3.25)
+})
+
+function elements(node, name) {
+  if (!node || typeof node !== 'object') return []
+  const children = Array.isArray(node) ? node : node.children || []
+  return [...(node.type?.name === name || node.type === name ? [node] : []), ...children.flatMap(c=>elements(c,name))]
+}
+
+for (const mixed of [false, true]) test(`matching translations: ${mixed ? 'skip matches in a batch' : 'confirm before retranslation'}`, async t => {
+  const selected = mixed ? ['one','two'] : ['one']
+  const { slots, renderChild, requests } = await mount(t, true, {
+    selected, docs:selected.map(id=>({id,name:id+'.pdf'})), engine:{ready:true},
+    options:{from:'en',to:'zh-CN',provider:'sample',model:'auto',pages:'',mono:true},
+  }, {plan:{one:'prior'}})
+  const panel = slots.get('main').component
+  panel(); await setImmediate()
+  const child = findElement(panel(), 'Settings')
+  const submit = tree => elements(tree,'button').find(b=>b.props.className==='pz-cta')
+  assert(submit(renderChild(child,true)).props.disabled)
+  await new Promise(resolve=>setTimeout(resolve,220))
+  assert.equal(requests.find(r=>r.action==='plan').options.model,'test')
+  const button = submit(renderChild(child))
+  assert(!button.props.disabled)
+  await button.props.onClick()
+  if (!mixed) {
+    assert(!requests.some(r=>r.action==='enqueue'))
+    const dialog = findElement(renderChild(child),'Dialog')
+    await elements(dialog,'Button').at(-1).props.onClick()
+  }
+  const sent = requests.find(r=>r.action==='enqueue')
+  assert.deepEqual(sent.ids,mixed ? ['two'] : ['one'])
+  assert.deepEqual(sent.confirmed,mixed ? undefined : {one:'prior'})
+})
+
+test('library detail lists files without rendering tasks or retranslation', async t => {
+  const {slots,renderChild}=await mount(t,true,{
+    detail:'one',docs:[{id:'one',name:'sample.pdf',size:20}],jobs:[{id:'prior',doc:'one',options:{}}],
+  },{results:[{id:'prior',outputs:['mono','dual','glossary']}]})
+  const panel=slots.get('main').component
+  panel(); await setImmediate()
+  const child=findElement(panel(),'Detail')
+  renderChild(child,true); await setImmediate()
+  const tree=renderChild(child)
+  assert.deepEqual(elements(tree,'Export').map(x=>x.props.kind),['original','mono','dual','glossary'])
+  assert.equal(elements(tree,'Task').length,0)
+  assert(!elements(tree,'Button').some(x=>x.props.icon==='plus'))
 })

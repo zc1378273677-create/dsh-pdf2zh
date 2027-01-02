@@ -199,3 +199,8 @@
   .pz .pz-settings .pz-inline {gap:9px}
   .pz .pz-btn {padding:0 7px}
 }
+.pz .pz-matches {max-height:150px;overflow:auto}
+.pz .pz-files {display:flex;flex-wrap:wrap;gap:9px}
+.pz .pz-files strong {width:100%;font-size:13px;color:var(--muted)}
+.pz .pz-files .pz-btn {flex:1;height:46px;justify-content:space-between;flex-direction:row-reverse}
+.pz .pz-file-actions {border-top:1px solid var(--line);padding-top:16px}
